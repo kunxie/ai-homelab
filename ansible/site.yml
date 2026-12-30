@@ -5,3 +5,5 @@
   become: false
   roles:
     - bootstrap
+    - role: llama_runtime
+      when: llama_runtime_enabled | default(false) | bool

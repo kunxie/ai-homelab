@@ -63,3 +63,17 @@ Application deployments belong in AWS.
 
 After bootstrap, follow the [Ansible power guide](docs/power.md) on the
 Mini. This separate playbook requires administrator approval for writes.
+
+## Optional llama.cpp runtime
+
+After bootstrap, preview the installation on the Mini from the checkout root.
+
+```sh
+ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml -e llama_runtime_enabled=true --check
+```
+
+Remove `--check` to install the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp)
+and verify `llama-server --version`. The first install uses Homebrew's
+current formula. Reruns preserve the installed version. Record the version
+before benchmarking. This option leaves model downloads and service startup
+for a later step. It is disabled by default during bootstrap and deployment.
