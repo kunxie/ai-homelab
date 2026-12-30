@@ -15,8 +15,8 @@ weights or losing host state. The role manages permissions and preserves
 file contents. Installed tool versions are reported, not pinned.
 
 GitHub-hosted macOS CI checks pull requests and pushes to main with
-read-only repository access. It has no credentials for the Mini.
-A successful build currently stops at verification.
+read-only repository access. Only the separate deployment job uses a restricted SSH credential.
+Deployment is disabled until the repository owner enables it.
 
 ## Read-only Git access
 
@@ -31,24 +31,19 @@ fetches. Revoke it in GitHub when retiring a host or if it may be exposed.
 The pinned GitHub host key must be verified against GitHub's published
 fingerprints before accepting any rotation.
 
-## Planned deployment
+## Push-based deployment
 
-1. After CI passes on main, sign a Git tag identifying the reviewed commit
-   and publish it to the repository. Keep model weights out of Git and releases.
-2. A user-level launchd agent on the Mini periodically fetches tags using the read-only
-   deploy key. Pin the release signing public key separately and verify
-   each tag before checking out its commit. Reject untrusted releases before executing any included code.
-3. Serialize updates, stage a fresh release, validate configuration and
-   record the previous active version. Switch the active release atomically.
-   Restart only affected services. A single host may briefly interrupt requests.
-4. Require readiness and a bounded inference request. On failure restore
-   the previous release and repeat the checks. Record the result and suppress
-   retries of the failed version until an operator intervenes. A first deploy
-   with no working predecessor must leave the service stopped on failure.
+After the macOS tests pass on a push to main, a Linux runner joins
+Tailscale through OIDC and requests deployment of the tested commit.
+Pull requests and manual runs skip deployment. See the [runbook](deployment.md).
 
-A user agent depends on login. Test restart behavior after logout and reboot
-before assuming unattended availability. Keep OS changes and privileged
-provisioning outside the automatic deployment path.
+The Mini accepts one forced SSH command. It fetches main with the separate
+read-only Git key, rejects stale requests, stages a release outside the
+checkout, runs the unprivileged site playbook and verifies the host before
+switching the current symlink. No polling service or release API is required.
+A failed check preserves the previous symlink. It cannot reverse changes
+Ansible already made. Service readiness and rollback belong to the future
+inference deployment. Power management stays manual.
 
 ## Planned serving path
 
