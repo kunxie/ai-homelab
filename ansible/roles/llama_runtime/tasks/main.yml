@@ -27,6 +27,12 @@
     argv:
       - "{{ llama_prefix.stdout }}/bin/llama-server"
       - --version
+  register: llama_version
   check_mode: false
   changed_when: false
   when: not ansible_check_mode or 'llama.cpp' in llama_formulas.stdout_lines
+
+- name: Record the llama-server version in the deployment log
+  ansible.builtin.debug:
+    msg: "{{ llama_version.stdout_lines + llama_version.stderr_lines }}"
+  when: llama_version is not skipped

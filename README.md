@@ -1,8 +1,8 @@
 # Mac mini AI server
 
 Provision an Apple Silicon Mac mini for local inference. The first target
-is an M5 Pro. This version prepares the host and tests the setup in CI.
-Model serving, networking and automatic rollout are planned.
+is an M5 Pro. GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
+and llama.cpp runtime. Model serving is a separate step.
 
 ## Start with Homebrew
 
@@ -64,16 +64,12 @@ Application deployments belong in AWS.
 After bootstrap, follow the [Ansible power guide](docs/power.md) on the
 Mini. This separate playbook requires administrator approval for writes.
 
-## Optional llama.cpp runtime
+## llama.cpp runtime
 
-After bootstrap, preview the installation on the Mini from the checkout root.
-
-```sh
-ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml -e llama_runtime_enabled=true --check
-```
-
-Remove `--check` to install the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp)
-and verify `llama-server --version`. The first install uses Homebrew's
-current formula. Reruns preserve the installed version. Record the version
-before benchmarking. This option leaves model downloads and service startup
-for a later step. It is disabled by default during bootstrap and deployment.
+The [host configuration](ansible/inventory/host_vars/localhost.yml) enables
+the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp).
+Ansible installs it when missing, preserves existing versions and logs
+`llama-server --version` during verification. Changing
+`llama_runtime_enabled` to false stops managing the package and leaves
+the installed binary in place. This role does not download models, start
+a background server or open a network port.

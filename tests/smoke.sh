@@ -30,7 +30,11 @@ ansible-playbook -i ansible/inventory/localhost.yml ansible/power.yml --syntax-c
 if scripts/bootstrap.sh --unknown; then exit 1; fi
 scripts/bootstrap.sh --check
 [[ ! -e $HOME/actions && ! -e $root ]]
+runtime=(ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml)
+"${runtime[@]}" --check
+[[ ! -e $tmp/bin/llama-server ]]
 scripts/bootstrap.sh
+[[ -x $tmp/bin/llama-server ]]
 scripts/bootstrap.sh | tee "$tmp/recap"
 grep -Eq 'localhost .*changed=0[[:space:]]' "$tmp/recap"
 [[ $(cat "$HOME/actions") == install ]]
@@ -41,13 +45,5 @@ scripts/bootstrap.sh --check
 [[ $(stat -f '%Lp' "$root/config") == 755 ]]
 scripts/bootstrap.sh
 [[ $(cat "$root/config/test") == keep ]]
-runtime=(ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml -e llama_runtime_enabled=true)
-[[ ! -e $tmp/bin/llama-server ]]
-"${runtime[@]}" --check
-[[ ! -e $tmp/bin/llama-server ]]
-"${runtime[@]}"
-[[ -x $tmp/bin/llama-server ]]
-"${runtime[@]}" | tee "$tmp/runtime-recap"
-grep -Eq 'localhost .*changed=0[[:space:]]' "$tmp/runtime-recap"
 [[ $(grep -Fxc llama.cpp "$HOME/packages") == 1 ]]
 echo 'Bootstrap tests passed.'
