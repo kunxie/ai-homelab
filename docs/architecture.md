@@ -18,14 +18,26 @@ GitHub-hosted macOS CI checks pull requests and pushes to main with
 read-only repository access. It has no credentials for the Mini.
 A successful build currently stops at verification.
 
+## Read-only Git access
+
+On the Mini, run `./scripts/deploy-key.sh prepare` in the checkout.
+Register its public output under GitHub repository Settings → Deploy keys.
+Leave write access disabled. Run `./scripts/deploy-key.sh connect` to
+verify access, switch this checkout to SSH and fetch. Neither command
+changes the checked-out revision. Use a separate key for each host.
+
+The unencrypted private key lives under ~/.ssh with mode 0600 for unattended
+fetches. Revoke it in GitHub when retiring a host or if it may be exposed.
+The pinned GitHub host key must be verified against GitHub's published
+fingerprints before accepting any rotation.
+
 ## Planned deployment
 
-1. After CI passes on main, package the reviewed configuration and scripts
-   as an immutable release identified by commit. Sign the manifest and
-   include artifact checksums. Keep model weights out of Git and releases.
-2. A user-level launchd agent on the Mini periodically checks for approved
-   releases using read-only credentials from Keychain. Pin the verification
-   key locally. Reject untrusted releases before executing any included code.
+1. After CI passes on main, sign a Git tag identifying the reviewed commit
+   and publish it to the repository. Keep model weights out of Git and releases.
+2. A user-level launchd agent on the Mini periodically fetches tags using the read-only
+   deploy key. Pin the release signing public key separately and verify
+   each tag before checking out its commit. Reject untrusted releases before executing any included code.
 3. Serialize updates, stage a fresh release, validate configuration and
    record the previous active version. Switch the active release atomically.
    Restart only affected services. A single host may briefly interrupt requests.
