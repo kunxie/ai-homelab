@@ -1,0 +1,7 @@
+---
+- name: Prepare the local inference host
+  hosts: localhost
+  gather_facts: false
+  become: false
+  roles:
+    - bootstrap
