@@ -58,3 +58,8 @@ CI also runs bootstrap twice on a disposable hosted Mac.
 Read the [architecture](docs/architecture.md) and [milestones](docs/roadmap.md).
 Performance experiments belong in [inference-lab](https://github.com/kunxie/inference-lab).
 Application deployments belong in AWS.
+
+## Optional headless operation
+
+After bootstrap, follow the [Ansible power guide](docs/power.md) on the
+Mini. This separate playbook requires administrator approval for writes.
