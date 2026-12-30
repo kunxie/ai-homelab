@@ -16,6 +16,10 @@ case "$*" in
   'install git gh ansible')
     echo install >> "$HOME/actions"
     printf '%s\n' git gh ansible > "$HOME/packages" ;;
+  'install --formula llama.cpp')
+    echo llama.cpp >> "$HOME/packages"
+    printf '#!/bin/bash\n[[ $1 == --version ]]\n' > "$HOME/../bin/llama-server"
+    chmod +x "$HOME/../bin/llama-server" ;;
   *) exit 2 ;;
 esac
 STUB
@@ -26,7 +30,11 @@ ansible-playbook -i ansible/inventory/localhost.yml ansible/power.yml --syntax-c
 if scripts/bootstrap.sh --unknown; then exit 1; fi
 scripts/bootstrap.sh --check
 [[ ! -e $HOME/actions && ! -e $root ]]
+runtime=(ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml)
+"${runtime[@]}" --check
+[[ ! -e $tmp/bin/llama-server ]]
 scripts/bootstrap.sh
+[[ -x $tmp/bin/llama-server ]]
 scripts/bootstrap.sh | tee "$tmp/recap"
 grep -Eq 'localhost .*changed=0[[:space:]]' "$tmp/recap"
 [[ $(cat "$HOME/actions") == install ]]
@@ -37,4 +45,5 @@ scripts/bootstrap.sh --check
 [[ $(stat -f '%Lp' "$root/config") == 755 ]]
 scripts/bootstrap.sh
 [[ $(cat "$root/config/test") == keep ]]
+[[ $(grep -Fxc llama.cpp "$HOME/packages") == 1 ]]
 echo 'Bootstrap tests passed.'
