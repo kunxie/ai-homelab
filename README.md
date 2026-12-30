@@ -1,26 +1,60 @@
 # Mac mini AI server
 
-This private repository tracks setup and operation of a Mac mini M5 Pro
-running local language models on macOS. The first goal is a repeatable
-inference request from the MacBook Air over Tailscale.
+Provision an Apple Silicon Mac mini for local inference. The first target
+is an M5 Pro. This version prepares the host and tests the setup in CI.
+Model serving, networking and automatic rollout are planned.
 
-## First deployment
+## Start with Homebrew
 
-- [ ] Record the macOS version, unified memory, free storage, and intended workload.
-- [ ] Select a runtime and model that fit the host. Record their versions,
-      the model revision, and quantization.
-- [ ] Start the server on loopback and verify a local request with a synthetic prompt.
-- [ ] Allow private access from the MacBook Air and verify that an unauthorized
-      client cannot reach the endpoint.
-- [ ] Repeat the request after a restart. Document startup, health checks,
-      logs, shutdown, and rollback.
+Use a native macOS Terminal as your regular login user. Finish the
+[Homebrew](https://brew.sh/) shell setup first. To clone this private
+SHA-256 repository on a new Mini, run the following once.
 
-## Repository boundaries
+```sh
+brew install git gh
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+git clone https://github.com/kunxie/macmini-ai-server.git
+cd macmini-ai-server
+```
 
-Keep host configuration templates and operating procedures here. Use
-[inference-lab](https://github.com/kunxie/inference-lab) for reproducible
-experiments and sanitized performance comparisons. Application deployments
-belong in AWS.
+If you already have a checkout, start in its root directory.
 
-Store credentials outside Git. Keep machine-specific overrides in `local/`
-and downloaded weights in `models/`. Use placeholders in tracked examples.
+```sh
+./scripts/bootstrap.sh --check
+./scripts/bootstrap.sh
+./scripts/verify.sh
+```
+
+Preview lists missing prerequisites and stops if any are absent. Otherwise
+it runs Ansible in check mode. Bootstrap reports the hardware, installs
+missing Git, GitHub CLI and Ansible Homebrew formulas, applies the local
+playbook and runs verification. It needs no sudo. It leaves existing
+models, network access, sleep settings and startup services alone.
+
+Run bootstrap again. Expect `changed=0` in the play recap and
+`Host bootstrap verified.` at the end. If interrupted, fix the reported
+failure and rerun. To inspect hardware alone, use `./scripts/inventory.sh`.
+
+Runtime files live under `~/Library/Application Support/macmini-ai-server/`.
+Keep credentials outside Git and machine-specific notes in ignored `local/`.
+To retire the setup, review and back up that runtime directory before
+removing it. Installed Homebrew tools may be shared with other projects.
+
+## Development
+
+Work on a feature branch, open a pull request and review Bootstrap CI
+before merging to main. With Git, gh, Ansible and ShellCheck available,
+run the same isolated checks locally.
+
+```sh
+shellcheck scripts/*.sh tests/*.sh
+./tests/smoke.sh
+```
+
+The tests simulate Homebrew and run real Ansible in a temporary home.
+CI also runs bootstrap twice on a disposable hosted Mac.
+
+Read the [architecture](docs/architecture.md) and [milestones](docs/roadmap.md).
+Performance experiments belong in [inference-lab](https://github.com/kunxie/inference-lab).
+Application deployments belong in AWS.

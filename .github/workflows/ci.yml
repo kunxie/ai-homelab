@@ -1,0 +1,33 @@
+name: Bootstrap CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    # Use GitHub's macOS 27 ARM64 image to match the Mac mini's OS major version and architecture.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Install test tools
+        run: brew install ansible shellcheck
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh tests/*.sh
+      - name: Check syntax, repeatability and permission repair
+        run: ./tests/smoke.sh
+      - name: Bootstrap the disposable runner with real Homebrew
+        run: |
+          ./scripts/bootstrap.sh
+          ./scripts/bootstrap.sh | tee "$RUNNER_TEMP/second-run.log"
+          grep -Eq 'localhost .*changed=0[[:space:]]' "$RUNNER_TEMP/second-run.log"
+        shell: bash
