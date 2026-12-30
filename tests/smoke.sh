@@ -22,6 +22,7 @@ STUB
 chmod +x "$tmp/bin/brew"
 root="$HOME/Library/Application Support/macmini-ai-server"
 ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml --syntax-check
+ansible-playbook -i ansible/inventory/localhost.yml ansible/power.yml --syntax-check
 if scripts/bootstrap.sh --unknown; then exit 1; fi
 scripts/bootstrap.sh --check
 [[ ! -e $HOME/actions && ! -e $root ]]

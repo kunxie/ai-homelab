@@ -1,0 +1,12 @@
+---
+- name: Configure a headless Mac mini on AC power
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    power_policy:
+      sleep: 0
+      autorestart: 1
+      womp: 1
+  roles:
+    - power_management

@@ -1,0 +1,56 @@
+---
+- name: Identify the Mac without logging hardware identifiers
+  ansible.builtin.command: /usr/sbin/system_profiler SPHardwareDataType
+  register: hardware
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Refuse to change power settings on other Macs
+  ansible.builtin.assert:
+    that: hardware.stdout is search('(?m)^\s*Model Name:\s*Mac mini\s*$')
+    fail_msg: This playbook is for Mac mini hosts only.
+
+- name: Read the saved power settings even during a preview
+  ansible.builtin.command: /usr/bin/pmset -g custom
+  register: power_before
+  check_mode: false
+  changed_when: false
+
+- name: Require a single AC profile and all three supported settings
+  ansible.builtin.assert:
+    that:
+      - power_before.stdout_lines | select('match', '^[^ ].*:$') | list == ['AC Power:']
+      - power_before.stdout_lines | select('match', '^\s*' ~ item ~ '\s+[0-9]+\s*$') | list | length == 1
+  loop: "{{ power_policy.keys() | list }}"
+
+- name: Compare AC settings with the desired values
+  ansible.builtin.set_fact:
+    power_changes: "{{ power_changes | default([]) + [item.key, item.value | string] }}"
+  loop: "{{ power_policy | dict2items }}"
+  when: power_before.stdout_lines | select('match', '^\s*' ~ item.key ~ '\s+' ~ item.value ~ '\s*$') | list | length == 0
+
+- name: Preview the pending changes without administrator access
+  ansible.builtin.debug:
+    msg: "Would run /usr/bin/pmset -c {{ power_changes | join(' ') }}"
+  when: ansible_check_mode and power_changes is defined
+  changed_when: true
+
+- name: Apply only the settings that differ
+  ansible.builtin.command:
+    argv: "{{ ['/usr/bin/pmset', '-c'] + power_changes }}"
+  become: true
+  when: not ansible_check_mode and power_changes is defined
+  changed_when: true
+
+- name: Check the saved values after applying the policy
+  ansible.builtin.command: /usr/bin/pmset -g custom
+  register: power_after
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Verify each setting
+  ansible.builtin.assert:
+    that: power_after.stdout_lines | select('match', '^\s*' ~ item.key ~ '\s+' ~ item.value ~ '\s*$') | list | length == 1
+  loop: "{{ power_policy | dict2items }}"
+  when: not ansible_check_mode
