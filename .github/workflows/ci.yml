@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   bootstrap:
-    runs-on: macos-15
+    # Use GitHub's macOS 27 ARM64 image to match the Mac mini's OS major version and architecture.
+    runs-on: xcode-27
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
