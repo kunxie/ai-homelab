@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test every role and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py pc_scripts.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -75,6 +75,7 @@ jobs:
       contents: read
     outputs:
       macmini: ${{ steps.compare.outputs.macmini }}
+      pc: ${{ steps.compare.outputs.pc }}
     steps:
       - uses: actions/checkout@v6
         env:
@@ -90,18 +91,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # The newest run on main whose deploy job succeeded. None means deploy.
-          last=''
+          shopt -s inherit_errexit
           runs=$(gh run list --workflow ci.yml --branch main --event push --limit 50 \
             --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
-          while read -r id sha; do
-            [[ -n $id && $id != "$GITHUB_RUN_ID" ]] || continue
-            result=$(gh run view "$id" --json jobs --jq '.jobs[] | select(.name == "deploy") | .conclusion')
-            if [[ $result == success ]]; then last=$sha; break; fi
-          done <<< "$runs"
-          macmini=$(python3 -B scripts/affected.py macmini "$last" "$GITHUB_SHA")
-          echo "Mac mini: last deployed ${last:-never}, affected: $macmini" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "macmini=$macmini" >> "$GITHUB_OUTPUT"
+          # The newest run on main whose job of this name succeeded. None means deploy.
+          last_deployed() {
+            local id sha result
+            while read -r id sha; do
+              [[ -n $id && $id != "$GITHUB_RUN_ID" ]] || continue
+              result=$(gh run view "$id" --json jobs --jq ".jobs[] | select(.name == \"$1\") | .conclusion")
+              if [[ $result == success ]]; then echo "$sha"; return; fi
+            done <<< "$runs"
+          }
+          compare() {
+            local last affected
+            last=$(last_deployed "$2")
+            affected=$(python3 -B scripts/affected.py "$1" "$last" "$GITHUB_SHA")
+            echo "$1: last deployed ${last:-never}, affected: $affected" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "$1=$affected" >> "$GITHUB_OUTPUT"
+          }
+          compare macmini deploy
+          compare pc deploy-pc
 
   deploy:
     needs: [simulated, bootstrap, affected]
@@ -114,7 +124,8 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - name: Join Tailscale with a temporary runner identity
+      - &join_tailscale
+        name: Join Tailscale with a temporary runner identity
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ vars.TS_CLIENT_ID }}
@@ -124,18 +135,40 @@ jobs:
         shell: bash
         env:
           DEPLOY_KEY: ${{ secrets.MINI_DEPLOY_KEY }}
-          MINI_HOST: ${{ vars.MINI_HOST }}
-          MINI_USER: ${{ vars.MINI_USER }}
-          MINI_HOST_KEY: ${{ vars.MINI_HOST_KEY }}
-        run: |
+          TARGET_HOST: ${{ vars.MINI_HOST }}
+          TARGET_USER: ${{ vars.MINI_USER }}
+          TARGET_HOST_KEY: ${{ vars.MINI_HOST_KEY }}
+        run: &request_deployment |
           set -euo pipefail
           umask 077
           dir=$(mktemp -d)
           trap 'rm -rf "$dir"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
           unset DEPLOY_KEY
-          printf 'mini %s\n' "$MINI_HOST_KEY" > "$dir/known_hosts"
+          printf 'target %s\n' "$TARGET_HOST_KEY" > "$dir/known_hosts"
           ssh -T -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o HostKeyAlias=mini -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o HostKeyAlias=target -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-            -l "$MINI_USER" -- "$MINI_HOST" "deploy $GITHUB_SHA"
+            -l "$TARGET_USER" -- "$TARGET_HOST" "deploy $GITHUB_SHA"
+
+  # Separate from the Mac mini, so a PC that is off fails only this job.
+  deploy-pc:
+    needs: [simulated, bootstrap, affected]
+    if: needs.affected.outputs.pc == 'true' && vars.PC_CD_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: pc-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+    steps:
+      - *join_tailscale
+      - name: Request deployment of the tested main commit
+        shell: bash
+        env:
+          DEPLOY_KEY: ${{ secrets.PC_DEPLOY_KEY }}
+          TARGET_HOST: ${{ vars.PC_HOST }}
+          TARGET_USER: ${{ vars.PC_USER }}
+          TARGET_HOST_KEY: ${{ vars.PC_HOST_KEY }}
+        run: *request_deployment

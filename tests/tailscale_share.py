@@ -63,7 +63,7 @@ class TailscaleShare(SimulatedMac):
                                         AllowFunnel={"mini.example.ts.net:443": True})
 
     def test_missing_tailscale_keeps_the_service_local(self):
-        self.assertIn("available only on this Mac", self.share(tailscale_share_cli="/nonexistent"))
+        self.assertIn("available only on this machine", self.share(tailscale_share_cli="/nonexistent"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+---
+pc_monitoring_health_retries: 30
+# Each runs in Ubuntu on localhost. Prometheus on the Mac mini collects them over Tailscale.
+pc_exporters:
+  - name: node_exporter
+    version: 1.13.1
+    url: https://github.com/prometheus/node_exporter/releases/download/v1.13.1/node_exporter-1.13.1.linux-amd64.tar.gz
+    sha256: 5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477
+    file: node_exporter-1.13.1.linux-amd64/node_exporter
+    port: 9100
+    options: []
+  - name: nvidia_gpu_exporter
+    version: 2.2.0
+    url: https://github.com/utkuozdemir/nvidia_gpu_exporter/releases/download/v2.2.0/nvidia_gpu_exporter_2.2.0_linux_x86_64.tar.gz
+    sha256: 51174ff19cb52597d1aeb5605a1df176b9ef97dc71c54a13e1766e69eef3c071
+    file: nvidia_gpu_exporter
+    port: 9835
+    options: [--nvidia-smi-command=/usr/lib/wsl/lib/nvidia-smi]

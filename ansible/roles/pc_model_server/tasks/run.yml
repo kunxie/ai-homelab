@@ -71,3 +71,12 @@
     served_models_port: "{{ pc_server_port }}"
     served_models_url: "{{ pc_server_url }}"
   when: pc_engine == 'llama_server'
+
+- name: Share the API with the tailnet
+  ansible.builtin.include_role:
+    name: tailscale_share
+  vars:
+    share_name: the model API
+    share_target: "http://127.0.0.1:{{ pc_server_port }}"
+    share_port: 443
+    share_enabled: "{{ pc_tailscale_enabled }}"

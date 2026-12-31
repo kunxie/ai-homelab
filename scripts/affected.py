@@ -16,11 +16,11 @@ MACHINES = {
         "ansible/inventory/host_vars/macmini.yml",
         *(f"ansible/roles/{role}/*" for role in (
             "bootstrap", "launch_agent", "llama_runtime", "model_server",
-            "monitoring", "power_management", "tailscale_share")),
+            "monitoring", "power_management")),
     ],
     "pc": [
         "ansible/pc.yml", "ansible/inventory/pc.yml",
-        "ansible/inventory/host_vars/pc.yml", "ansible/roles/pc_*", "scripts/pc.sh",
+        "ansible/inventory/host_vars/pc.yml", "ansible/roles/pc_*", "scripts/pc.sh", "scripts/deploy-pc.sh",
     ],
 }
 NO_MACHINE = ["*.md", "docs/*", "tests/*", ".github/*", ".gitignore", "scripts/affected.py"]

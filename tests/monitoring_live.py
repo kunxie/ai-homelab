@@ -44,6 +44,12 @@ class LiveMonitoring(unittest.TestCase):
         self.assertEqual(get("/api/dashboards/home"), {"redirectUri": "/d/mactop-apple-silicon-v5"})
         self.assertTrue(get("/api/dashboards/uid/mactop-apple-silicon-v5")["dashboard"]["panels"])
 
+    def test_pc_is_collected_and_has_dashboards(self):
+        targets = get("/api/datasources/proxy/uid/prometheus/api/v1/targets")["data"]["activeTargets"]
+        self.assertLessEqual({"pc_node", "pc_gpu", "vllm"}, {target["labels"]["job"] for target in targets})
+        for uid in ("rYdddlPWk", "vlvPlrgnk", "b281712d-8bff-41ef-9f3f-71ad43c05e9b"):
+            self.assertTrue(get(f"/api/dashboards/uid/{uid}")["dashboard"]["panels"])
+
     @unittest.skipIf(VIRTUAL, "mactop cannot run without hardware sensors")
     def test_mactop_reports_sensors(self):
         for expr in ("mactop_cpu_usage_percent", 'mactop_memory_gb{type="used"}', "mactop_soc_temp_celsius > 0",
