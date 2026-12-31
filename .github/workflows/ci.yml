@@ -27,6 +27,8 @@ jobs:
         run: ./tests/smoke.sh
       - name: Test deployment with an isolated local Git remote
         run: ./tests/deploy.sh
+      - name: Test background downloads and checksum verification with offline fixtures
+        run: python3 -B tests/models.py
       - name: Bootstrap the disposable runner with real Homebrew
         run: |
           ./scripts/bootstrap.sh
