@@ -1,7 +1,7 @@
-# Plan: the RTX 3090 Ti PC as a second AI server
+# The RTX 3090 Ti PC as a second AI server
 
-**Status:** the server, monitoring and deployment are written but have not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
-service is stopped and disabled, and about 539 GB of disk is free.
+**Status on 2026-12-31:** monitoring runs, and the Mini's Grafana shows the PC. The model and the vLLM image are
+downloading, so vLLM has not run yet. Deployment is written but not turned on.
 
 The Mac mini stays the always-on server with several models. The PC runs one strong
 model as a fast API for many requests at once. Both are managed from this repository, each with its own settings.
@@ -86,7 +86,7 @@ machines, so history stays available while the PC is off.
 | [node_exporter](https://github.com/prometheus/node_exporter) | CPU, memory, disk and network that Ubuntu sees |
 | vLLM or `llama-server` | Token speed and requests |
 
-A PC that is off shows as a gap, not as a failed deployment. Ubuntu sees only its own
+While the PC is off, its charts show a gap. Ubuntu sees only its own
 24 GB of memory. [windows_exporter](https://github.com/prometheus-community/windows_exporter)
 can add the Windows side later, but must be installed by hand.
 
@@ -122,11 +122,12 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 2. **Separate the machines:** done. Each has its own playbook, settings and model list.
 3. **Serve one model:** `ansible/pc.yml` runs vLLM with gpt-oss-20b. Apply it with
    `./scripts/pc.sh` in Ubuntu, and again when the model has downloaded. Then check the
-   speed and the API.
-4. **Monitoring and deployment:** written. Monitoring starts with the first `./scripts/pc.sh`.
-5. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
+   speed and the API. **In progress.**
+4. **Monitoring:** done.
+5. **Deployment:** written. Turn it on after vLLM works, as described in [deployment](deployment.md#add-the-pc).
+6. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
    once, then gpt-oss-20b on both machines.
-6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.
+7. **Retire inference-lab:** done. The [archived repository](https://github.com/kunxie/inference-lab) keeps its history and vLLM settings.
 
 ## Open questions
 

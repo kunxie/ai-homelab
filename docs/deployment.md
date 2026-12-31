@@ -4,6 +4,11 @@ A merge deploys only to the machines it affects: the `deploy` job updates the Mi
 `deploy-pc` the PC. CI compares each machine with the last commit its job deployed. Changes to docs and tests are not deployed. To
 see the decision, open the summary of the run on `main`.
 
+| Machine | Deployment |
+|---|---|
+| Mac mini | **On** |
+| PC | **Off** until its [setup](#add-the-pc) is finished |
+
 Only enable this workflow in a trusted repository. A commit on main can
 execute code as the login user of both machines. Restrict who can update main and
 review workflow and playbook changes. The receiver validates the current
@@ -58,10 +63,10 @@ deployments to the PC, set `PC_CD_ENABLED` to `false`.
 Rerun the failed job for the current main commit after transient failures.
 A newer main commit supersedes earlier requests. If the host lost power
 during deployment, confirm no deployment process is running before clearing
-a stale `.deploy-lock` in the runtime directory. Use a reviewed revert on
+a stale `.deploy-lock` in the Mini's runtime directory. The PC's lock clears itself. Use a reviewed revert on
 main to deploy older code. Inspect host changes separately after failures.
 
-To disable CD, set `MINI_CD_ENABLED` to `false`. Cancel in-flight jobs.
-For revocation or interrupted installation, remove only the `macmini-cd`
-entry in the Mini's authorized_keys, delete the corresponding Actions
+To disable CD, set `MINI_CD_ENABLED` or `PC_CD_ENABLED` to `false`. Cancel in-flight jobs.
+For revocation or interrupted installation, remove only the `macmini-cd` or `pc-cd`
+entry in that machine's authorized_keys, delete its `MINI_DEPLOY_KEY` or `PC_DEPLOY_KEY`
 secret and revoke the Tailscale trust credential if retiring the pipeline.

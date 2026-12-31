@@ -1,35 +1,38 @@
-# Delivery milestones
+# Roadmap
 
-## 1. Reproducible host
+## 1. Mac mini
 
-- [x] Run local Ansible twice in isolation and require zero changes on rerun.
-- [x] Verify permission repair preserves existing files.
-- [ ] Pass Bootstrap CI on GitHub with real Homebrew.
-- [ ] Repeat on the M5 Pro. Record macOS, memory, free disk and workload.
+- [x] Set up the Mini with Ansible, and require zero changes on a second run.
+- [x] Pass CI with real Homebrew on a hosted Mac.
+- [x] Deploy after each merge to `main` over Tailscale, and reject outdated commits.
+- [x] Pin each model by revision, size and SHA-256.
+- [x] Serve the models with `llama-server` inside the tailnet.
+- [ ] Measure memory use under load, and check recovery after a restart.
+- [ ] Confirm that a device without access is refused.
 
-## 2. Pull-based deployment
+## 2. Monitoring
 
-- [ ] Publish a signed test release from a passing main commit.
-- [ ] Install the launchd poller and demonstrate an update without SSH.
-- [ ] Reject an invalid signature and roll back a failed health check.
+- [x] Chart GPU, power, CPU, memory, disk and network use of the Mini.
+- [x] Chart tokens, speed and requests of each model.
+- [x] Show the PC in the Mini's Grafana.
+- [ ] Remove node_exporter from the Mini once mactop exports free disk space and uptime.
 
-## 3. Private inference
+## 3. PC
 
-- [ ] Pin llama.cpp and a model digest, quantization and context size.
-- [ ] Verify local inference, restart recovery and memory use under load.
-- [ ] Test access from the MacBook Air and denial from another client.
+The [PC plan](pc-plan.md) has the details.
 
-## 4. Operations
+- [x] Give each machine its own playbook, settings and models.
+- [ ] Serve gpt-oss-20b with vLLM.
+- [ ] Deploy to the PC after each merge to `main`.
 
-- [ ] Chart GPU, power, CPU, memory, disk and network use of the Mini in Grafana.
-- [ ] Remove node_exporter once mactop exports free disk space and uptime to Prometheus.
-- [ ] Chart time to first token, tokens per second, errors and memory use.
-- [ ] Record deployment duration and recovery time during a failed rollout.
-- [ ] Document shutdown, credential rotation and recovery on a fresh Mini.
+## 4. Later
 
-## 5. Second server
-
-- [ ] Add the RTX 3090 Ti PC. See the [plan](pc-plan.md).
+- [ ] Compare the speed of both engines and both machines with 1, 4 and 16 requests at once.
+- [ ] Add an API in front of the models with OpenTelemetry traces, without prompts or answers.
+- [ ] Serve a model on Kubernetes with a GPU.
+- [ ] Fine-tune a small model.
+- [ ] Shorten CI.
+- [ ] Document key rotation and recovery on a fresh Mini.
 
 ## Future first boot on a Mac mini or Mac Studio
 
