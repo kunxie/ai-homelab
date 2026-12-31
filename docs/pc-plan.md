@@ -63,7 +63,7 @@ skipped. Unknown paths count as shared.
 - **Games:** vLLM holds its GPU memory while it runs. `docker stop ai-homelab-vllm-1` in
   Ubuntu frees it, and `docker start ai-homelab-vllm-1` brings it back.
 - **Docker:** the Docker Desktop already on Windows, which offers the NVIDIA runtime
-  to Ubuntu. It starts after signing in to Windows. Its other containers and images
+  to Ubuntu. It must be started by hand after signing in. Its other containers and images
   are left alone.
 - **No silent CPU fallback:** vLLM's CUDA image needs a GPU to start. For `llama-server`,
   deployment checks the GPU first, and a model that does not fit fails to load.
