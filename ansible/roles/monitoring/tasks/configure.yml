@@ -32,11 +32,14 @@
     - "{{ monitoring_data }}/grafana/plugins"
 
 # Copied unchanged because Ansible would misread Grafana's own placeholders.
-- name: Install the existing mactop dashboard
+- name: Install the existing mactop and llama.cpp dashboards
   ansible.builtin.copy:
-    src: dashboards/mactop.json
-    dest: "{{ monitoring_config }}/dashboards/mactop.json"
+    src: "dashboards/{{ item }}"
+    dest: "{{ monitoring_config }}/dashboards/{{ item }}"
     mode: "0600"
+  loop:
+    - mactop.json
+    - llama-cpp.json
 
 - name: Install the disk usage script
   ansible.builtin.copy:
@@ -159,11 +162,12 @@
 
 - name: Wait until Grafana can read metrics from both collectors
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=sum(up)"
+    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query={{ query | urlencode }}"
     return_content: true
   register: monitoring_target
   until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == [monitoring_collectors]
   retries: "{{ monitoring_health_retries }}"
   delay: 1
   vars:
+    query: sum(up{job=~"node|mactop"})
     monitoring_collectors: "{{ '1' if monitoring_virtual.stdout == '1' else '2' }}"

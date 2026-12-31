@@ -4,6 +4,7 @@ monitoring_config: "{{ monitoring_root }}/config/monitoring"
 monitoring_data: "{{ monitoring_root }}/monitoring"
 monitoring_models_dir: "{{ monitoring_root }}/models"
 monitoring_disk_usage_interval: 300
+monitoring_model_targets: "{{ monitoring_root }}/config/llama-models.json"
 monitoring_plugin_file: "{{ monitoring_data }}/grafana/plugins/prometheus/plugin.json"
 monitoring_node_exporter_port: 9100
 monitoring_mactop_port: 9101

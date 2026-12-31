@@ -14,3 +14,11 @@ scrape_configs:
     static_configs:
       - targets: ["127.0.0.1:{{ monitoring_mactop_port }}"]
 {% endif %}
+  # The model_server role lists the ready models in this file. Only the loaded one
+  # answers. Without autoload=false, each request would load its model.
+  - job_name: llama_server
+    scrape_interval: 5s
+    params:
+      autoload: ["false"]
+    file_sd_configs:
+      - files: ["{{ monitoring_model_targets }}"]

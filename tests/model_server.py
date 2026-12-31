@@ -42,6 +42,9 @@ class ModelServerRole(SimulatedMac):
         self.add_model("half", "mmproj-half.gguf")
         self.add_model(".hf-staging/abc", "unverified.gguf")
         self.assertIn("Serving audio, chat.", self.apply())
+        targets = json.loads((self.root / "config/llama-models.json").read_text())
+        self.assertEqual([target["labels"] for target in targets], [
+            {"model": name, "__param_model": name} for name in ("audio", "chat")])
         request = self.handler.requests["/models?reload=1"]
         self.assertEqual(request["Host"], "mini.example.ts.net")
         self.assertEqual(request["Origin"], ADDRESS)
