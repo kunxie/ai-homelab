@@ -1,24 +1,44 @@
 ---
-- name: Check free space and identify missing or unfinished models
+- name: Validate the pinned model catalog
+  ansible.builtin.assert:
+    that:
+      - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.gguf$')
+      - item.repo is match('^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$')
+      - item.revision is match('^[a-f0-9]{40}$')
+      - item.sha256 is match('^[a-f0-9]{64}$')
+      - item.size is integer and item.size > 0
+      - model_catalog | map(attribute='filename') | unique | length == model_catalog | length
+  loop: "{{ model_catalog }}"
+  loop_control:
+    label: "{{ item.filename }}"
+
+- name: Install the Hugging Face CLI if missing
+  ansible.builtin.command: brew install --formula hf
+  args:
+    creates: "{{ model_hf_cli }}"
+
+- name: Check the installed Hugging Face CLI
   ansible.builtin.command:
-    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/models.py", plan]
-  register: model_plan
+    argv: ["{{ model_hf_cli }}", download, --help]
   changed_when: false
 
-- name: Start resumable transfers on the Mini independently of the SSH session
+# PR 6 jobs may still own .part files. Never race them or delete partial data.
+- name: Wait for the previous release's model downloads to finish
   ansible.builtin.command:
-    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/models.py", download, "{{ item }}"]
-  loop: "{{ (model_plan.stdout | from_json).keys() | list }}"
-  async: 86400
-  poll: 0
-  changed_when: true
-
-- name: Confirm byte growth or completed verification for every model
-  ansible.builtin.command:
-    argv: ["{{ ansible_playbook_python }}", "{{ role_path }}/files/models.py", wait, "{{ model_plan.stdout }}"]
-  register: model_progress
+    argv: [/usr/bin/pgrep, -f, '/model_downloads/files/[m]odels.py download ']
+  register: legacy_jobs
   changed_when: false
+  failed_when: legacy_jobs.rc not in [0, 1]
+  until: legacy_jobs.rc != 0
+  retries: 120
+  delay: 30
 
-- name: Report download progress in GitHub Actions
-  ansible.builtin.debug:
-    var: model_progress.stdout_lines
+- name: Reconcile one model at a time
+  ansible.builtin.include_tasks: model.yml
+  loop: "{{ model_catalog }}"
+  loop_control:
+    loop_var: model
+    label: "{{ model.filename }}"
+  vars:
+    destination: "{{ model_dir }}/{{ model.filename }}"
+    staging: "{{ model_dir }}/.hf-staging/{{ model.sha256 }}"

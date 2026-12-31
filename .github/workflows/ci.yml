@@ -20,15 +20,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Install test tools
-        run: brew install ansible shellcheck
+        run: brew install ansible shellcheck hf
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh
       - name: Check syntax, repeatability and permission repair
         run: ./tests/smoke.sh
       - name: Test deployment with an isolated local Git remote
         run: ./tests/deploy.sh
-      - name: Test background downloads and checksum verification with offline fixtures
-        run: python3 -B tests/models.py
+      - name: Test HF downloads, checksum rejection and reuse with a tiny GGUF
+        run: python3 -B tests/models.py --real-hf
       - name: Bootstrap the disposable runner with real Homebrew
         run: |
           ./scripts/bootstrap.sh
@@ -40,7 +40,7 @@ jobs:
     needs: bootstrap
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.MINI_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 240
     concurrency:
       group: macmini-production
       cancel-in-progress: false
@@ -69,6 +69,6 @@ jobs:
           unset DEPLOY_KEY
           printf 'mini %s\n' "$MINI_HOST_KEY" > "$dir/known_hosts"
           ssh -T -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o ConnectTimeout=20 -o HostKeyAlias=mini -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o HostKeyAlias=mini -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$dir/known_hosts" -o GlobalKnownHostsFile=/dev/null \
             -l "$MINI_USER" -- "$MINI_HOST" "deploy $GITHUB_SHA"

@@ -1,98 +1,81 @@
-"""Exercise the release-only Ansible role with small files and no network."""
+"""Run the release playbook in an isolated HOME. CI uses one 1.2 MB public GGUF."""
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
-from unittest.mock import patch
 
-REPO = Path(__file__).resolve().parents[1]
-FILES = Path("roles/model_downloads/files")
-spec = importlib.util.spec_from_file_location("models", REPO / "ansible" / FILES / "models.py")
-models = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(models)
+REAL = "--real-hf" in sys.argv
+if REAL:
+    sys.argv.remove("--real-hf")
+FIXTURE = dict(repo="ggml-org/tiny-llamas", filename="stories260K.gguf",
+               revision="99dd1a73db5a37100bd4ae633f4cfce6560e1567", size=1185376,
+               sha256="047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b")
 
 
-class Downloads(unittest.TestCase):
+class ModelRole(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.home = Path(temp.name).resolve()
-        self.root = self.home / "Library/Application Support/macmini-ai-server"
-        self.folder = self.root / "models"
-        self.folder.mkdir(parents=True)
-        (self.root / "logs").mkdir()
-        paths = patch.multiple(models, ROOT=self.root, MODELS=self.folder)
-        paths.start()
-        self.addCleanup(paths.stop)
-        self.items = models.catalog()
-        for name, model in self.items.items():
-            model.update(size=len(name), sha256=hashlib.sha256(name.encode()).hexdigest())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        root = self.home / "Library/Application Support/macmini-ai-server"
+        self.models = root / "models"
+        self.models.mkdir(parents=True)
+        self.play = root / "releases" / ("a" * 64) / "ansible"
+        shutil.copytree(Path(__file__).resolve().parents[1] / "ansible", self.play)
+        self.model = FIXTURE.copy()
+        self.cli = self.home / "hf"
+        self.cli.write_text("""#!/bin/bash
+set -eu
+[[ "$1" == download ]]
+if [[ "$2" == --help ]]; then exit 0; fi
+[[ "$4" == --revision && "$6" == --local-dir ]]
+mkdir -p "$7"
+printf GGUF > "$7/$3"
+""")
+        self.cli.chmod(0o700)
+        self.model.update(size=4, sha256=hashlib.sha256(b"GGUF").hexdigest())
 
-    def test_release(self):
-        # Run the same playbook, async jobs and status checks as production.
-        play = self.root / "releases" / ("a" * 64) / "ansible"
-        shutil.copytree(REPO / "ansible", play)
-        files = play / FILES
-        (files / "catalog.json").write_text(json.dumps(list(self.items.values())))
-        script = files / "models.py"
-        original = script.read_text()
-        start = original.index("def transfer(")
-        end = original.index("def download(")
-        script.write_text(original[:start] + """
-def transfer(m, part):
-    part.write_bytes(m['filename'].encode())
-    return 0
+    def apply(self, expect_success=True, **extra):
+        catalog = self.play / "roles/model_downloads/files/catalog.json"
+        catalog.write_text(json.dumps([self.model]))
+        settings = dict(llama_runtime_enabled=False,
+                        model_hf_cli=str(self.cli), **extra)
+        result = subprocess.run(
+            ["ansible-playbook", "-i", "inventory/localhost.yml", "site.yml",
+             "-e", json.dumps(settings)], cwd=self.play, text=True, timeout=200,
+            env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
+                     ANSIBLE_NOCOLOR="1"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(result.returncode == 0, expect_success, result.stdout)
+        return result.stdout
 
-""" + original[end:])
-        for run in range(2):
-            result = subprocess.run(
-                ["ansible-playbook", "-i", "inventory/localhost.yml", "site.yml",
-                 "-e", "llama_runtime_enabled=false"], cwd=play,
-                env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
-                         ANSIBLE_NOCOLOR="1"), stdout=subprocess.PIPE, text=True, timeout=90)
-            self.assertEqual(result.returncode, 0, result.stdout)
-            self.assertEqual(models.plan(self.items), {}, result.stdout)
-            if run:
-                self.assertIn("changed=0 ", result.stdout)
+    def test_download_and_reuse(self):
+        if REAL:
+            self.model = FIXTURE.copy()
+            self.cli = Path(shutil.which("hf"))
+        part = self.models / (self.model["filename"] + ".part")
+        part.write_bytes(b"legacy")
+        self.assertIn("downloaded", self.apply())
+        data = (self.models / self.model["filename"]).read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), self.model["sha256"])
+        self.assertEqual(part.read_bytes(), b"legacy")
+        second = self.apply()
+        self.assertIn("reused", second)
+        self.assertIn("changed=0 ", second)
 
-    def test_resume_bad_digest_and_retry(self):
-        name, item = next(iter(self.items.items()))
-        part = self.folder / (name + ".part")
-        part.write_bytes(b"bad")
-        self.assertEqual(models.plan({name: item}), {name: 3})
-        def fake_transfer(m, path):
-            with path.open("ab") as stream:
-                stream.write(name.encode()[models.size(path):])
-            return 0
-        with patch.object(models, "transfer", side_effect=fake_transfer) as transfer, patch("time.sleep"):
-            models.download(item)
-            models.download(item)
-            self.assertEqual(transfer.call_count, 2)
-        self.assertEqual((self.folder / name).read_bytes(), name.encode())
-        self.assertFalse(part.exists())
+    def test_failed_checksum_preserves_previous_file(self):
+        dest = self.models / self.model["filename"]
+        dest.write_bytes(b"previous")
+        self.model["sha256"] = "0" * 64
+        self.assertIn("Require matching size", self.apply(False))
+        self.assertEqual(dest.read_bytes(), b"previous")
 
-    def test_partial_must_grow(self):
-        name = next(iter(self.items))
-        partial = self.folder / (name + ".part")
-        partial.write_bytes(b"x")
-        batch = {name: self.items[name]}
-        with self.assertRaises(RuntimeError):
-            models.wait(batch, {name: 1}, timeout=0)
-        partial.write_bytes(b"xy")
-        models.wait(batch, {name: 1}, timeout=0)
-
-    def test_insufficient_space_and_stalled_transfer(self):
-        with patch.object(models.shutil, "disk_usage") as usage:
-            usage.return_value.free = 0
-            with self.assertRaises(RuntimeError):
-                models.plan(self.items)
-        with self.assertRaises(RuntimeError):
-            models.wait(self.items, models.plan(self.items), timeout=0)
+    def test_disk_reserve(self):
+        self.assertIn("Reserve free space", self.apply(False, model_reserve_bytes=10**18))
 
 
 if __name__ == "__main__":
