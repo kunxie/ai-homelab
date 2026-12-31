@@ -1,5 +1,9 @@
 # Push-based deployment
 
+A merge deploys to the Mini only if it affects the Mini. CI compares it with the last
+commit whose `deploy` job succeeded. Changes to docs and tests are not deployed. To
+see the decision, open the summary of the run on `main`.
+
 Only enable this workflow in a trusted repository. A commit on main can
 execute code as the Mini login user. Restrict who can update main and
 review workflow and playbook changes. The receiver validates the current

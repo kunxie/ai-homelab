@@ -27,6 +27,7 @@ class ModelRole(unittest.TestCase):
         self.play = root / "releases" / ("a" * 64) / "ansible"
         shutil.copytree(Path(__file__).resolve().parents[1] / "ansible", self.play)
         self.model = FIXTURE.copy()
+        self.other_models = []
         self.cli = self.home / "hf"
         self.cli.write_text("""#!/bin/bash
 set -eu
@@ -43,11 +44,11 @@ printf GGUF > "$7/$3"
 
     def apply(self, expect_success=True, **extra):
         catalog = self.play / "roles/model_downloads/files/catalog.json"
-        catalog.write_text(json.dumps([self.model]))
+        catalog.write_text(json.dumps([self.model, *self.other_models]))
         settings = dict(llama_runtime_enabled=False, monitoring_enabled=False, model_server_enabled=False,
-                        model_hf_cli=str(self.cli), **extra)
+                        model_hf_cli=str(self.cli), model_names=[FIXTURE["folder"]]) | extra
         result = subprocess.run(
-            ["ansible-playbook", "-i", "inventory/localhost.yml", "site.yml",
+            ["ansible-playbook", "-i", "inventory/macmini.yml", "macmini.yml",
              "-e", json.dumps(settings)], cwd=self.play, text=True, timeout=200,
             env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
                      # Ansible otherwise polls the login user's home, not the isolated HOME.
@@ -99,6 +100,16 @@ printf GGUF > "$7/$3"
         self.assertEqual(list(self.jobs.iterdir()), [])
         self.assertIn("already verified", self.apply())
         self.assertEqual(self.download_count(), 1)
+
+    def test_only_the_models_chosen_for_this_machine_are_downloaded(self):
+        self.other_models = [dict(self.model, folder="other", filename="other.gguf", sha256="1" * 64)]
+        self.assertNotIn("other.gguf is", self.apply())
+        self.wait_for(self.job_finished, "download did not finish")
+        self.assertEqual(self.calls.read_text().split(), [self.model["filename"]])
+
+    def test_model_missing_from_the_catalog_is_rejected(self):
+        self.assertIn("Not in the model catalog: typo.", self.apply(False, model_names=["typo"]))
+        self.assertEqual(self.download_count(), 0)
 
     def test_missing_folder_or_one_outside_the_models_directory_is_rejected(self):
         self.model["folder"] = "../escape"

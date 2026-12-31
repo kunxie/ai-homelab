@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="/opt/homebrew/bin:$PATH"
-play=(ansible-playbook -i ansible/inventory/localhost.yml ansible/power.yml)
+play=(ansible-playbook -i ansible/inventory/macmini.yml ansible/power.yml)
 case "${1:---check}" in
   --check) "${play[@]}" --check ;;
   --apply) "${play[@]}" --ask-become-pass ;;

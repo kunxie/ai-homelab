@@ -14,7 +14,7 @@ def site(target=TARGET):
 class TailscaleShare(SimulatedMac):
     def share(self, port=443, enabled=True, **options):
         playbook = self.home / "share.yml"
-        playbook.write_text(json.dumps([{"hosts": "localhost", "gather_facts": False, "tasks": [
+        playbook.write_text(json.dumps([{"hosts": "macmini", "gather_facts": False, "tasks": [
             {"include_role": {"name": str(ANSIBLE / "roles/tailscale_share")}}]}]))
         return self.apply(playbook=str(playbook), share_name="Grafana", share_target=TARGET,
                           share_port=port, share_enabled=enabled, **options)

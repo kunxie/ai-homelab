@@ -39,7 +39,7 @@ if (( ${#missing[@]} )); then
   brew install "${missing[@]}"
 fi
 
-playbook=(ansible-playbook -i ansible/inventory/localhost.yml ansible/site.yml)
+playbook=(ansible-playbook -i ansible/inventory/macmini.yml ansible/macmini.yml)
 if "$preview"; then
   "${playbook[@]}" --check
 else

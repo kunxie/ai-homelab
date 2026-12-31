@@ -115,8 +115,7 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 ## Milestones
 
 1. **Inspect:** done.
-2. **Separate the machines:** give each its own playbook, settings and model list, and
-   deploy only what changed. The Mini must still report `changed=0`.
+2. **Separate the machines:** done. Each has its own playbook, settings and model list.
 3. **Serve one model:** run the container, then check the GPU, the chat page and
    the API.
 4. **Add the rest:** verified model downloads, metrics and the pull deployment.

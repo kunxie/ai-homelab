@@ -53,7 +53,7 @@ run the same isolated checks locally.
 
 ```sh
 shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py smoke.sh deploy.sh
+python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
@@ -69,9 +69,21 @@ Application deployments belong in AWS.
 After bootstrap, follow the [Ansible power guide](docs/power.md) on the
 Mini. This separate playbook requires administrator approval for writes.
 
+## One repository, several machines
+
+| Path in `ansible/` | Purpose |
+|---|---|
+| `macmini.yml` | The Mini's playbook |
+| `inventory/host_vars/macmini.yml` | The Mini's settings and list of models |
+| `roles/model_downloads` | Shared model catalog, downloads and verification |
+| Other `roles/` | Mac mini only for now |
+
+A merge deploys to a machine only if it changes that machine's files or shared ones.
+`scripts/affected.py` holds the rules. The PC is [planned](docs/pc-plan.md) next.
+
 ## llama.cpp runtime
 
-The [host configuration](ansible/inventory/host_vars/localhost.yml) enables
+The [host configuration](ansible/inventory/host_vars/macmini.yml) enables
 the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp).
 Ansible installs it when missing, preserves existing versions and logs
 `llama-server --version` during verification. Changing
@@ -95,6 +107,8 @@ dashboard panel on a disposable Mac.
 The [catalog](ansible/roles/model_downloads/files/catalog.json) pins eight
 GGUF files by repository revision, size and SHA-256. They total 55.03 GB.
 Qwen3-ASR transcribes speech and needs its `mmproj` file to process audio.
+Each machine downloads only the models in its `model_names` setting. Removing a name
+keeps the files, and the server keeps offering that model until its folder is deleted.
 Each model has its own folder in `models/`, which llama.cpp serves as one model
 named after the folder.
 Only versioned releases manage production weights. Ansible installs

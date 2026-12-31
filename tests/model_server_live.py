@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 SERVER = "http://127.0.0.1:9931"
 GRAFANA = "http://127.0.0.1:3000"
 MODEL = "stories260K"
-HOST_VARS = Path(__file__).resolve().parents[1] / "ansible/inventory/host_vars/localhost.yml"
+HOST_VARS = Path(__file__).resolve().parents[1] / "ansible/inventory/host_vars/macmini.yml"
 ADDRESS = re.search(r"^model_server_url: (\S+)$", HOST_VARS.read_text(), re.MULTILINE).group(1)
 
 

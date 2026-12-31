@@ -11,7 +11,7 @@ mkdir -p "$root/releases"
 git init -q --object-format=sha256 -b main "$src"
 cp -R scripts ansible "$src/"
 # Keep the release switch tests independent of real Homebrew.
-printf 'llama_runtime_enabled: false\n' > "$src/ansible/inventory/host_vars/localhost.yml"
+printf 'llama_runtime_enabled: false\n' > "$src/ansible/inventory/host_vars/macmini.yml"
 commit() {
   git -C "$src" add .
   git -C "$src" -c user.name=CI -c user.email=ci@example.invalid commit -qm test

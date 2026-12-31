@@ -3,6 +3,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+from socketserver import TCPServer
 import subprocess
 import tempfile
 import threading
@@ -93,6 +94,13 @@ class Healthy(BaseHTTPRequestHandler):
         pass
 
 
+class LocalServer(ThreadingHTTPServer):
+    def server_bind(self):
+        """Skip HTTPServer's host name lookup, which can take 35 seconds on GitHub's Macs."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address
+
+
 class SimulatedMac(unittest.TestCase):
     settings = {}  # Each test class turns off the roles it does not cover.
 
@@ -114,13 +122,13 @@ class SimulatedMac(unittest.TestCase):
 
     def serve_again(self):
         """Start another simulated web service and return its port."""
-        server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler)
+        server = LocalServer(("127.0.0.1", 0), self.handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         return server.server_port
 
-    def apply(self, *flags, expect_success=True, playbook="site.yml", **extra):
+    def apply(self, *flags, expect_success=True, playbook="macmini.yml", **extra):
         settings = dict(self.settings, llama_runtime_enabled=False,
                         monitoring_health_retries=2, launch_agent_health_retries=2,
                         monitoring_node_exporter_port=self.port,
@@ -129,7 +137,7 @@ class SimulatedMac(unittest.TestCase):
                         monitoring_grafana_port=self.port,
                         tailscale_share_cli=str(self.home / "bin/tailscale")) | extra
         result = subprocess.run(
-            ["ansible-playbook", "-i", "inventory/localhost.yml", playbook,
+            ["ansible-playbook", "-i", "inventory/macmini.yml", playbook,
              "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
             env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
                      ANSIBLE_NOCOLOR="1", PATH=f"{self.home}/bin:{os.environ['PATH']}"),

@@ -13,6 +13,14 @@
   loop_control:
     label: "{{ item.filename }}"
 
+- name: Require this machine's models to be in the catalog
+  ansible.builtin.assert:
+    that: model_unknown | length == 0
+    fail_msg: "Not in the model catalog: {{ model_unknown | join(', ') }}."
+    success_msg: "This machine uses {{ model_names | join(', ') or 'no models' }}."
+  vars:
+    model_unknown: "{{ model_names | difference(model_catalog | map(attribute='folder')) }}"
+
 - name: Install the Hugging Face CLI if missing
   ansible.builtin.command: brew install --formula hf
   args:
@@ -62,7 +70,7 @@
 
 - name: Reconcile models and queue missing downloads
   ansible.builtin.include_tasks: model.yml
-  loop: "{{ model_catalog }}"
+  loop: "{{ model_catalog | selectattr('folder', 'in', model_names) }}"
   loop_control:
     loop_var: model
     label: "{{ model.filename }}"
