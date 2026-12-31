@@ -22,7 +22,7 @@ jobs:
       - name: Install test tools
         run: brew install ansible shellcheck hf
       - name: Lint shell scripts
-        run: shellcheck scripts/*.sh tests/*.sh
+        run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Check syntax, repeatability and permission repair
         run: ./tests/smoke.sh
       - name: Test deployment with an isolated local Git remote

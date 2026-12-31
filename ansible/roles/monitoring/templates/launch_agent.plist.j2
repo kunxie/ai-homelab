@@ -13,8 +13,13 @@
   </array>
   <key>RunAtLoad</key>
   <true/>
+{% if service.interval is defined %}
+  <key>StartInterval</key>
+  <integer>{{ service.interval }}</integer>
+{% else %}
   <key>KeepAlive</key>
   <true/>
+{% endif %}
   <key>StandardOutPath</key>
   <string>{{ ('/dev/null' if service.discard_output | default(false) else monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
   <key>StandardErrorPath</key>

@@ -10,7 +10,8 @@ import threading
 import unittest
 
 ANSIBLE = Path(__file__).resolve().parents[1] / "ansible"
-SERVICES = ["node_exporter", "mactop", "prometheus", "grafana"]
+SCRIPT = ANSIBLE / "roles/monitoring/files/disk-usage.sh"
+SERVICES = ["node_exporter", "disk_usage", "mactop", "prometheus", "grafana"]
 SYSCTL = """#!/bin/bash
 [[ "$*" == '-n kern.hv_vmm_present' ]] || exec /usr/sbin/sysctl "$@"
 if [[ -e $HOME/virtual ]]; then echo 1; else echo 0; fi
@@ -66,9 +67,10 @@ esac
 
 class Healthy(BaseHTTPRequestHandler):
     target = "2"
+    metrics = "macmini_disk_usage_bytes"
 
     def do_GET(self):
-        body = json.dumps({"data": {"result": [{"value": [0, self.target]}]}}).encode()
+        body = json.dumps({"metrics": self.metrics, "data": {"result": [{"value": [0, self.target]}]}}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
@@ -77,6 +79,48 @@ class Healthy(BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass
+
+
+class DiskUsageScript(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "folder with spaces"
+        self.metrics = self.root / "prometheus"
+        self.metrics.mkdir(parents=True)
+        self.output = self.root / "disk_usage.prom"
+
+    def write(self, path, megabytes):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(os.urandom(megabytes * 1024 * 1024))
+
+    def measure(self):
+        return subprocess.run(["/bin/bash", SCRIPT, self.root / "models", self.metrics, self.output],
+                              text=True, stderr=subprocess.PIPE)
+
+    def megabytes(self):
+        lines = [line for line in self.output.read_text().splitlines() if not line.startswith("#")]
+        return {line.split('"')[1]: round(int(line.split()[-1]) / 1024 / 1024) for line in lines}
+
+    def test_finished_models_downloads_and_metrics_are_separate(self):
+        self.write(self.root / "models/finished/model.gguf", 3)
+        self.write(self.root / "models/.hf-staging/abc/.cache/part.incomplete", 2)
+        self.write(self.metrics / "wal/0", 1)
+        self.assertEqual(self.measure().returncode, 0)
+        self.assertEqual(self.megabytes(), {"models": 3, "model_downloads": 2, "metrics": 1})
+        self.assertEqual([path.name for path in self.root.glob("disk_usage*")], ["disk_usage.prom"])
+
+    def test_no_models_yet_counts_as_zero(self):
+        self.assertEqual(self.measure().returncode, 0)
+        self.assertEqual(self.megabytes(), {"models": 0, "model_downloads": 0, "metrics": 0})
+
+    def test_failed_measurement_is_reported_and_keeps_the_last_result(self):
+        self.output.write_text("last result")
+        self.metrics.rmdir()
+        result = self.measure()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("No such file", result.stderr)
+        self.assertEqual(self.output.read_text(), "last result")
 
 
 class MonitoringRole(unittest.TestCase):
@@ -134,7 +178,14 @@ class MonitoringRole(unittest.TestCase):
         self.assertEqual(self.launchd_actions(), [f"start {name}" for name in SERVICES])
         for name in SERVICES:
             agent = plistlib.loads((self.agents / f"com.macmini-ai-server.{name}.plist").read_bytes())
-            self.assertTrue(agent["RunAtLoad"] and agent["KeepAlive"])
+            self.assertTrue(agent["RunAtLoad"])
+            if name == "disk_usage":
+                self.assertEqual(agent["StartInterval"], 300)
+                self.assertNotIn("KeepAlive", agent)
+                subprocess.run(agent["ProgramArguments"], check=True)
+                self.assertTrue((self.root / "monitoring/textfile/disk_usage.prom").exists())
+            else:
+                self.assertTrue(agent["KeepAlive"])
             if name in ("node_exporter", "prometheus"):
                 self.assertIn(f"--web.listen-address=127.0.0.1:{self.port}", agent["ProgramArguments"])
             if name == "mactop":
@@ -172,7 +223,7 @@ class MonitoringRole(unittest.TestCase):
         (self.home / "virtual").touch()
         self.handler.target = "1"
         self.assertIn("lack the hardware sensors", self.apply())
-        self.assertEqual(self.launchd_actions(), ["start node_exporter", "start prometheus", "start grafana"])
+        self.assertEqual(self.launchd_actions(), ["start node_exporter", "start disk_usage", "start prometheus", "start grafana"])
         self.assertNotIn("mactop", (self.root / "config/monitoring/prometheus.yml").read_text())
 
     def test_missing_desktop_session_is_reported(self):
@@ -183,6 +234,10 @@ class MonitoringRole(unittest.TestCase):
     def test_one_unreachable_collector_fails_the_deployment(self):
         self.handler.target = "1"
         self.assertIn("Wait until Grafana can read", self.apply(expect_success=False))
+
+    def test_missing_disk_usage_fails_the_deployment(self):
+        self.handler.metrics = ""
+        self.assertIn("Wait until the service is healthy", self.apply(expect_success=False))
 
     def tailscale_actions(self):
         log = self.home / "tailscale"

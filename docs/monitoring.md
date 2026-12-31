@@ -11,7 +11,9 @@ login user.
 
 From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net>.
 The home page is the mactop dashboard. Open Dashboards, then Mac mini health,
-for free disk space, uptime and network use.
+for free disk space, uptime and network use. Its **Disk used by** panel separates
+models, unfinished model downloads and metrics from everything else. A small
+scheduled script measures those folders every 5 minutes.
 
 Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to
@@ -30,7 +32,7 @@ health dashboard is `templates/dashboards/mac-mini.json.j2`. The mactop one is a
 unchanged copy of [dashboard 26047](https://grafana.com/grafana/dashboards/26047),
 revision 1. Its Total Power gauge treats 92 W as full scale. A deployment restarts
 only the services whose configuration changed. Prometheus keeps up to
-30 days or 5 GB of history, whichever is reached first.
+3 years or 50 GB of history, whichever is reached first.
 
 Grafana downloads nothing by itself. Ansible installs its Prometheus plugin at
 the version pinned in `monitoring_prometheus_plugin_version`.

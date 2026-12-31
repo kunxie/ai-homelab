@@ -2,6 +2,8 @@
 monitoring_root: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server"
 monitoring_config: "{{ monitoring_root }}/config/monitoring"
 monitoring_data: "{{ monitoring_root }}/monitoring"
+monitoring_models_dir: "{{ monitoring_root }}/models"
+monitoring_disk_usage_interval: 300
 monitoring_plugin_file: "{{ monitoring_data }}/grafana/plugins/prometheus/plugin.json"
 monitoring_agents_dir: "{{ lookup('env', 'HOME') }}/Library/LaunchAgents"
 monitoring_node_exporter_port: 9100
@@ -10,8 +12,8 @@ monitoring_prometheus_port: 9090
 monitoring_grafana_port: 3000
 # Grafana 13.2 and later ship without this plugin.
 monitoring_prometheus_plugin_version: 13.3.2
-monitoring_retention_time: 30d
-monitoring_retention_size: 5GB
+monitoring_retention_time: 3y
+monitoring_retention_size: 50GB
 monitoring_health_retries: 60
 monitoring_tailscale_enabled: false
 monitoring_tailscale_cli: /Applications/Tailscale.app/Contents/MacOS/Tailscale
