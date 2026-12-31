@@ -73,3 +73,21 @@ Ansible installs it when missing, preserves existing versions and logs
 `llama_runtime_enabled` to false stops managing the package and leaves
 the installed binary in place. This role does not download models, start
 a background server or open a network port.
+
+## Model downloads
+
+The [catalog](ansible/roles/model_downloads/files/catalog.json) pins five
+text GGUFs by repository revision, size and SHA-256. They total 40.40 GB.
+Only the versioned release playbook starts transfers. Bootstrap and PR
+checks use no production weights. The Mini downloads from Hugging Face
+directly, with one background Ansible job per missing file and a 10 GiB
+disk reserve. No model is loaded or exposed by this role.
+
+The deployment log reports byte growth or a verified file for each entry.
+A successful start can precede completion. Each job retries up to eight
+times within a 24-hour Ansible window. Under the runtime directory,
+`models/*.part` holds resumable data and `logs/*.gguf.log` records results.
+Only files with matching size and digest are promoted to their final names.
+A later deployment rechecks the files and resumes unfinished transfers.
+If interrupted, rerun the deployment job for the current main revision.
+Disabling `model_downloads_enabled` skips new starts and keeps existing data.
