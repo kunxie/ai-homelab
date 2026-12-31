@@ -1,9 +1,10 @@
 # Plan: the RTX 3090 Ti PC as a second AI server
 
-**Status:** proposed. Nothing on the PC has changed.
+**Status:** agreed direction, not built yet. SSH works as `kuns-pc`. The old vLLM
+service is stopped and disabled, and about 539 GB of disk is free.
 
 The Mac mini stays the always-on server. The PC runs heavier models when it is
-on. Both use the same model catalog, dashboards and repository.
+on. Both are managed from this repository, each with its own settings.
 
 | | Mac mini | PC |
 |---|---|---|
@@ -11,7 +12,7 @@ on. Both use the same model catalog, dashboards and repository.
 | **System** | macOS | Ubuntu 24.04 in WSL2 on Windows 11 |
 | **Availability** | Always on | On demand |
 | **Inference** | `llama-server` with Metal | `llama-server` with CUDA |
-| **Services** | LaunchAgents | systemd and Docker |
+| **Services** | LaunchAgents | Docker Desktop and systemd |
 
 <details>
 <summary>Diagram</summary>
@@ -26,16 +27,44 @@ flowchart LR
 
 </details>
 
+## One repository, two machines
+
+Each machine has its own playbook, settings and list of models. They share only
+the code that is the same on both.
+
+| Part | Owner |
+|---|---|
+| Playbook, model list, context size, ports | Each machine |
+| LaunchAgents, Homebrew, mactop, Prometheus, Grafana | Mac mini |
+| CUDA container, systemd, NVIDIA metrics | PC |
+| Model catalog with sources and checksums, download and verification | Shared |
+
+A merge to `main` deploys only to the machines it affects:
+
+| Change | Mac mini | PC |
+|---|---|---|
+| Mac mini files | Deployed | Untouched |
+| PC files | Untouched | Deployed |
+| Shared files | Deployed | Deployed |
+| Docs only | Untouched | Untouched |
+
+CI compares each machine with the commit it last deployed, not with the previous
+merge. A failed deployment is then retried by the next merge instead of being
+skipped. Unknown paths count as shared.
+
 ## Decisions
 
 - **Runtime:** the official `ghcr.io/ggml-org/llama.cpp:server-cuda` image, pinned
   by digest. The project only checks that these images build, so deployment must
   test each new digest on the PC.
+- **Docker:** the Docker Desktop already on Windows, which offers the NVIDIA runtime
+  to Ubuntu. It starts after signing in to Windows. Its other containers and images
+  are left alone.
 - **No silent CPU fallback:** deployment fails unless the test model is loaded on
   the GPU.
 - **Network:** Tailscale runs only on Windows, as
   [Tailscale recommends](https://tailscale.com/docs/install/windows/wsl2). Tailscale
-  Serve shares the WSL2 port, which Windows reaches through localhost. As on the
+  Serve shares the port that Docker Desktop publishes on localhost. As on the
   Mini, tailnet access rules replace an API key.
 - **Driver:** only the Windows NVIDIA driver. A Linux driver inside WSL2
   [breaks GPU access](https://docs.nvidia.com/cuda/wsl-user-guide/index.html).
@@ -50,8 +79,9 @@ flowchart LR
 The Mini accepts a pushed deployment, but the PC is often off. The proposal is
 a pull:
 
-1. After CI passes on `main`, a job moves a `pc-release` branch to that commit.
-2. A systemd timer on the PC fetches the branch with its own read-only deploy key.
+1. After CI passes on `main`, a job moves a `pc-release` branch to that commit if it
+   affects the PC.
+2. Every few minutes, a systemd timer on the PC fetches the branch with its own read-only deploy key.
 3. If the commit is new, the PC runs its playbook and then its checks.
 
 A PC that was off catches up when it starts. It needs no inbound SSH and no
@@ -61,24 +91,23 @@ GitHub token. Only the CI job should move `pc-release`.
 
 Ansible manages Ubuntu. These Windows steps stay manual:
 
-1. Update the NVIDIA driver and confirm that `nvidia-smi` works in Ubuntu.
+1. Keep the NVIDIA driver updated.
 2. In `.wslconfig`, keep 24 GB of memory and 8 GB of swap, and turn off the idle
    shutdown.
-3. Start Ubuntu when Windows starts, and share the port with Tailscale Serve.
+3. Start Docker Desktop and Ubuntu at sign-in, and share the port with Tailscale
+   Serve.
 4. Register the PC's read-only deploy key on GitHub.
 
 ## Milestones
 
-1. **Inspect:** record free disk space, driver version and whether the old vLLM
-   service still runs.
-2. **Prepare the repository:** give each machine its own inventory and playbook.
-   The Mini must still report `changed=0`.
+1. **Inspect:** done.
+2. **Separate the machines:** give each its own playbook, settings and model list, and
+   deploy only what changed. The Mini must still report `changed=0`.
 3. **Serve one model:** run the container, then check the GPU, the chat page and
    the API.
 4. **Add the rest:** verified model downloads, metrics and the pull deployment.
 5. **Compare:** run the same models and prompts on both machines.
-6. **Retire inference-lab:** stop its vLLM service, point its README here and archive
-   the repository. Its history and vLLM settings stay readable.
+6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.
 
 ## Open questions
 
