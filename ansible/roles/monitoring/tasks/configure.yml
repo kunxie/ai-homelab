@@ -15,6 +15,16 @@
     that: monitoring_session.rc == 0
     fail_msg: Log in to the Mac desktop as this user, then deploy again. LaunchAgents need that session.
 
+- name: Check whether this is a virtual Mac
+  ansible.builtin.command: sysctl -n kern.hv_vmm_present
+  register: monitoring_virtual
+  changed_when: false
+
+- name: Explain why mactop is not running
+  ansible.builtin.debug:
+    msg: Virtual Macs lack the hardware sensors that mactop needs, so it is not started.
+  when: monitoring_virtual.stdout == '1'
+
 - name: Create private monitoring directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -78,6 +88,7 @@
 
 - name: Reconcile each service
   ansible.builtin.include_tasks: service.yml
+  when: service.name != 'mactop' or monitoring_virtual.stdout != '1'
   loop:
     - name: node_exporter
       command:
@@ -137,6 +148,8 @@
     url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=sum(up)"
     return_content: true
   register: monitoring_target
-  until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == ['2']
+  until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == [monitoring_collectors]
   retries: "{{ monitoring_health_retries }}"
   delay: 1
+  vars:
+    monitoring_collectors: "{{ '1' if monitoring_virtual.stdout == '1' else '2' }}"

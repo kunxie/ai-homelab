@@ -11,6 +11,10 @@ import unittest
 
 ANSIBLE = Path(__file__).resolve().parents[1] / "ansible"
 SERVICES = ["node_exporter", "mactop", "prometheus", "grafana"]
+SYSCTL = """#!/bin/bash
+[[ "$*" == '-n kern.hv_vmm_present' ]] || exec /usr/sbin/sysctl "$@"
+if [[ -e $HOME/virtual ]]; then echo 1; else echo 0; fi
+"""
 BREW = """#!/bin/bash
 set -eu
 case "$1" in
@@ -84,7 +88,7 @@ class MonitoringRole(unittest.TestCase):
         self.agents = self.home / "Library/LaunchAgents"
         (self.home / "bin").mkdir()
         (self.home / "packages").write_text("git\n")
-        for name, script in (("brew", BREW), ("launchctl", LAUNCHCTL),
+        for name, script in (("brew", BREW), ("sysctl", SYSCTL), ("launchctl", LAUNCHCTL),
                              ("tailscale", TAILSCALE), ("grafana", GRAFANA)):
             path = self.home / "bin" / name
             path.write_text(script)
@@ -163,6 +167,13 @@ class MonitoringRole(unittest.TestCase):
         self.apply(monitoring_prometheus_plugin_version="1.0.1")
         self.assertEqual((self.home / "plugins").read_text(), "1.0.0\n1.0.1\n")
         self.assertEqual(self.launchd_actions(), ["stop grafana", "start grafana"])
+
+    def test_virtual_mac_runs_everything_except_mactop(self):
+        (self.home / "virtual").touch()
+        self.handler.target = "1"
+        self.assertIn("lack the hardware sensors", self.apply())
+        self.assertEqual(self.launchd_actions(), ["start node_exporter", "start prometheus", "start grafana"])
+        self.assertNotIn("mactop", (self.root / "config/monitoring/prometheus.yml").read_text())
 
     def test_missing_desktop_session_is_reported(self):
         (self.home / "no-desktop").touch()

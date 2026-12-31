@@ -3,6 +3,7 @@
 [mactop](https://github.com/metaspartan/mactop) reads GPU, power, temperature,
 CPU and memory figures from Apple Silicon. node_exporter adds free disk space
 and uptime. Prometheus collects both every 15 seconds and Grafana charts them.
+mactop needs real hardware sensors, so it is skipped on virtual Macs such as CI.
 Ansible installs all four through Homebrew and runs them as LaunchAgents of the
 login user.
 

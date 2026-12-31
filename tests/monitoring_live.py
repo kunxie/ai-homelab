@@ -10,6 +10,11 @@ from urllib.request import urlopen
 GRAFANA = "http://127.0.0.1:3000"
 PORTS = {3000: "grafana", 9090: "prometheus", 9100: "node_exporter", 9101: "mactop"}
 
+VIRTUAL = subprocess.run(["sysctl", "-n", "kern.hv_vmm_present"], check=True, text=True,
+                         stdout=subprocess.PIPE).stdout.strip() == "1"
+if VIRTUAL:
+    del PORTS[9101]  # mactop cannot run without hardware sensors.
+
 
 def get(path):
     with urlopen(GRAFANA + path, timeout=10) as response:
@@ -35,11 +40,14 @@ class LiveMonitoring(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, f"no data: {list(waiting)}")
             time.sleep(3)
 
-    def test_mactop_dashboard_is_the_home_page_and_has_data(self):
+    def test_mactop_dashboard_is_the_home_page(self):
         self.assertEqual(get("/api/dashboards/home")["dashboard"]["uid"], "mactop-apple-silicon-v5")
         self.assertTrue(get("/api/dashboards/uid/mactop-apple-silicon-v5")["dashboard"]["panels"])
-        # Virtual Macs lack GPU, power and temperature sensors, so check only shared readings.
-        for expr in ("mactop_cpu_usage_percent", 'mactop_memory_gb{type="used"}', "mactop_system_info"):
+
+    @unittest.skipIf(VIRTUAL, "mactop cannot run without hardware sensors")
+    def test_mactop_reports_sensors(self):
+        for expr in ("mactop_cpu_usage_percent", 'mactop_memory_gb{type="used"}', "mactop_soc_temp_celsius > 0",
+                     'mactop_power_watts{component="total"} > 0', "mactop_gpu_freq_mhz"):
             reply = get(f"/api/datasources/proxy/uid/prometheus/api/v1/query?{urlencode({'query': expr})}")
             self.assertEqual(len(reply["data"]["result"]), 1, expr)
 
