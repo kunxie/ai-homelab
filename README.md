@@ -1,6 +1,7 @@
 # AI homelab
 
-Provision home machines for local AI inference. The first is an M5 Pro Mac mini. GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
+Provision home machines for local AI inference. The first is an M5 Pro Mac mini.
+An RTX 3090 Ti PC is [planned](docs/pc-plan.md). GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
 and llama.cpp runtime, and serves the models over Tailscale.
 
 ## Start with Homebrew
