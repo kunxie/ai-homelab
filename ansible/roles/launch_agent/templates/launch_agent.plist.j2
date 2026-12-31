@@ -21,8 +21,8 @@
   <true/>
 {% endif %}
   <key>StandardOutPath</key>
-  <string>{{ ('/dev/null' if service.discard_output | default(false) else monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
+  <string>{{ ('/dev/null' if service.discard_output | default(false) else launch_agent_logs ~ '/' ~ service.name ~ '.log') | escape }}</string>
   <key>StandardErrorPath</key>
-  <string>{{ (monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
+  <string>{{ (launch_agent_logs ~ '/' ~ service.name ~ '.log') | escape }}</string>
 </dict>
 </plist>

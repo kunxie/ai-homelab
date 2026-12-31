@@ -1,0 +1,4 @@
+---
+service_label: "com.macmini-ai-server.{{ service.name }}"
+service_plist: "{{ launch_agent_dir }}/{{ service_label }}.plist"
+service_domain: "gui/{{ launch_agent_uid.stdout }}"

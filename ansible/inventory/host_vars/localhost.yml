@@ -3,3 +3,6 @@ llama_runtime_enabled: true
 model_downloads_enabled: true
 monitoring_enabled: true
 monitoring_tailscale_enabled: true
+model_server_enabled: true
+model_server_tailscale_enabled: true
+model_server_url: https://kuns-mac-mini.tail86100a.ts.net

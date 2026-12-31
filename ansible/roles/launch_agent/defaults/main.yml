@@ -1,0 +1,4 @@
+---
+launch_agent_dir: "{{ lookup('env', 'HOME') }}/Library/LaunchAgents"
+launch_agent_logs: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server/logs"
+launch_agent_health_retries: 60

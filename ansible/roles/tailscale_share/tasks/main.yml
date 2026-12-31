@@ -1,0 +1,62 @@
+---
+# Share one local service over HTTPS inside the tailnet. The caller sets
+# share_name, share_target, share_port and share_enabled.
+- name: Check whether Tailscale is installed
+  ansible.builtin.stat:
+    path: "{{ tailscale_share_cli }}"
+  register: tailscale_cli
+
+- name: Explain why the service is not shared
+  ansible.builtin.debug:
+    msg: "Tailscale is not installed, so {{ share_name }} is available only on this Mac."
+  when: share_enabled | bool and not tailscale_cli.stat.exists
+
+- name: Reconcile sharing
+  when: tailscale_cli.stat.exists
+  vars:
+    shares: "{{ tailscale_shares.stdout | from_json }}"
+    # Ports that share this service and nothing else.
+    shared_ports: >-
+      {{ shares.Web | default({}) | dict2items
+         | selectattr('value', 'equalto', {'Handlers': {'/': {'Proxy': share_target}}})
+         | map(attribute='key') | map('regex_replace', '^.*:', '') | list }}
+    wanted_ports: "{{ [share_port | string] if share_enabled | bool else [] }}"
+  block:
+    - name: Read what this Mac shares over Tailscale
+      ansible.builtin.command:
+        argv: ["{{ tailscale_share_cli }}", serve, status, --json]
+      register: tailscale_shares
+      changed_when: false
+
+    - name: Refuse to replace another service or publish to the internet
+      ansible.builtin.assert:
+        that:
+          - share_port | string in shared_ports or share_port | string not in shares.TCP | default({})
+          - shares.AllowFunnel | default({}) | dict2items | selectattr('key', 'search', ':' ~ share_port ~ '$') | selectattr('value') | list | length == 0
+        fail_msg: "Tailscale port {{ share_port }} is already used by another service or is public. Review tailscale serve status."
+      when: share_enabled | bool
+
+    # Without a time limit, the command waits forever if the tailnet has Serve disabled.
+    - name: Share the service inside the tailnet
+      ansible.builtin.command:
+        argv: ["{{ tailscale_share_cli }}", serve, --bg, "--https={{ share_port }}", "{{ share_target }}"]
+      timeout: 60
+      changed_when: true
+      when: wanted_ports | difference(shared_ports) | length > 0
+
+    - name: Stop sharing it on any other port
+      ansible.builtin.command:
+        argv: ["{{ tailscale_share_cli }}", serve, "--https={{ item }}", "off"]
+      timeout: 60
+      changed_when: true
+      loop: "{{ shared_ports | difference(wanted_ports) }}"
+
+    - name: Read the resulting shares
+      ansible.builtin.command:
+        argv: ["{{ tailscale_share_cli }}", serve, status, --json]
+      register: tailscale_shares
+      changed_when: false
+
+    - name: Verify the sharing state
+      ansible.builtin.assert:
+        that: shared_ports == wanted_ports

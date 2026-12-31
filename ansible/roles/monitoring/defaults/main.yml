@@ -5,7 +5,6 @@ monitoring_data: "{{ monitoring_root }}/monitoring"
 monitoring_models_dir: "{{ monitoring_root }}/models"
 monitoring_disk_usage_interval: 300
 monitoring_plugin_file: "{{ monitoring_data }}/grafana/plugins/prometheus/plugin.json"
-monitoring_agents_dir: "{{ lookup('env', 'HOME') }}/Library/LaunchAgents"
 monitoring_node_exporter_port: 9100
 monitoring_mactop_port: 9101
 monitoring_prometheus_port: 9090
@@ -16,4 +15,5 @@ monitoring_retention_time: 3y
 monitoring_retention_size: 50GB
 monitoring_health_retries: 60
 monitoring_tailscale_enabled: false
-monitoring_tailscale_cli: /Applications/Tailscale.app/Contents/MacOS/Tailscale
+# Port 443 belongs to the model API.
+monitoring_tailscale_port: 8443

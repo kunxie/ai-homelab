@@ -1,19 +1,8 @@
 ---
-- name: Read the login user's numeric ID
-  ansible.builtin.command: id -u
-  register: monitoring_uid
-  changed_when: false
-
-- name: Look for the user's desktop session
-  ansible.builtin.command: "launchctl print gui/{{ monitoring_uid.stdout }}"
-  register: monitoring_session
-  changed_when: false
-  failed_when: false
-
-- name: Require a desktop session for LaunchAgents
-  ansible.builtin.assert:
-    that: monitoring_session.rc == 0
-    fail_msg: Log in to the Mac desktop as this user, then deploy again. LaunchAgents need that session.
+- name: Prepare to run LaunchAgents
+  ansible.builtin.include_role:
+    name: launch_agent
+    tasks_from: session.yml
 
 - name: Check whether this is a virtual Mac
   ansible.builtin.command: sysctl -n kern.hv_vmm_present
@@ -41,11 +30,6 @@
     - "{{ monitoring_data }}/textfile"
     - "{{ monitoring_data }}/grafana"
     - "{{ monitoring_data }}/grafana/plugins"
-
-- name: Ensure the LaunchAgents directory exists
-  ansible.builtin.file:
-    path: "{{ monitoring_agents_dir }}"
-    state: directory
 
 # Copied unchanged because Ansible would misread Grafana's own placeholders.
 - name: Install the existing mactop dashboard
@@ -93,8 +77,21 @@
     not monitoring_plugin_stat.stat.exists
     or (monitoring_plugin.content | b64decode | from_json).info.version != monitoring_prometheus_plugin_version
 
+- name: Write configuration files
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ monitoring_config }}/{{ item }}"
+    mode: "0600"
+  loop:
+    - prometheus.yml
+    - grafana.ini
+    - provisioning/datasources/prometheus.yml
+    - provisioning/dashboards/files.yml
+    - dashboards/mac-mini.json
+
 - name: Reconcile each service
-  ansible.builtin.include_tasks: service.yml
+  ansible.builtin.include_role:
+    name: launch_agent
   when: service.name != 'mactop' or monitoring_virtual.stdout != '1'
   loop:
     - name: node_exporter
@@ -138,7 +135,7 @@
         - "--web.cors.origin=http://127\\.0\\.0\\.1:{{ monitoring_prometheus_port }}"
         - --log.level=warn
       configs:
-        - prometheus.yml
+        - "{{ monitoring_config }}/prometheus.yml"
       health: "http://127.0.0.1:{{ monitoring_prometheus_port }}/-/ready"
     - name: grafana
       command:
@@ -149,20 +146,16 @@
         - --homepath
         - "{{ monitoring_prefix.stdout }}/opt/grafana/share/grafana"
       configs:
-        - grafana.ini
-        - provisioning/datasources/prometheus.yml
-        - provisioning/dashboards/files.yml
-        - dashboards/mac-mini.json
+        - "{{ monitoring_config }}/grafana.ini"
+        - "{{ monitoring_config }}/provisioning/datasources/prometheus.yml"
+        - "{{ monitoring_config }}/provisioning/dashboards/files.yml"
+        - "{{ monitoring_config }}/dashboards/mac-mini.json"
       # Grafana loads plugins only at startup, so a new version needs a restart.
       restart_on: "prometheus plugin {{ monitoring_prometheus_plugin_version }}"
       health: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/health"
   loop_control:
     loop_var: service
     label: "{{ service.name }}"
-  vars:
-    service_label: "com.macmini-ai-server.{{ service.name }}"
-    service_plist: "{{ monitoring_agents_dir }}/com.macmini-ai-server.{{ service.name }}.plist"
-    service_domain: "gui/{{ monitoring_uid.stdout }}"
 
 - name: Wait until Grafana can read metrics from both collectors
   ansible.builtin.uri:

@@ -32,5 +32,11 @@
   when: not ansible_check_mode
 
 - name: Share Grafana over Tailscale
-  ansible.builtin.include_tasks: tailscale.yml
+  ansible.builtin.include_role:
+    name: tailscale_share
+  vars:
+    share_name: Grafana
+    share_target: "http://127.0.0.1:{{ monitoring_grafana_port }}"
+    share_port: "{{ monitoring_tailscale_port }}"
+    share_enabled: "{{ monitoring_tailscale_enabled }}"
   when: not ansible_check_mode

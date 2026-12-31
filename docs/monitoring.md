@@ -9,7 +9,7 @@ login user.
 
 ## Open the dashboard
 
-From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net>.
+From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net:8443>.
 The home page is the mactop dashboard. Open Dashboards, then Mac mini health,
 for free disk space, uptime and network use. Its **Disk used by** panel separates
 models, unfinished model downloads and metrics from everything else. A small
@@ -19,10 +19,10 @@ Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to
 share it inside the tailnet, never on the public internet. Grafana is view-only
 and has no accounts or passwords, so tailnet access rules decide who can see it.
-Any device allowed to reach the Mini on TCP 443 can view the charts.
+Any device allowed to reach the Mini on TCP 8443 can view the charts.
 
 Set `monitoring_tailscale_enabled` to false in the host variables and merge to
-stop sharing. Deployment stops without changing anything if port 443 already
+stop sharing. Deployment stops without changing anything if port 8443 already
 shares another service. Without Tailscale installed, Grafana stays local.
 
 ## Change it

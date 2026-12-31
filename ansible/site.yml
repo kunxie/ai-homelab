@@ -17,3 +17,8 @@
         - playbook_dir | dirname | dirname == lookup('env', 'HOME') ~ '/Library/Application Support/macmini-ai-server/releases'
         - playbook_dir | dirname | basename is match('^[a-f0-9]{64}$')
         - model_downloads_enabled | default(false) | bool
+    # Last, so it serves models that the previous role just published.
+    - role: model_server
+      when:
+        - not ansible_check_mode
+        - model_server_enabled | default(false) | bool
