@@ -9,3 +9,5 @@ monitoring_grafana_port: 3000
 monitoring_retention_time: 30d
 monitoring_retention_size: 5GB
 monitoring_health_retries: 60
+monitoring_tailscale_enabled: false
+monitoring_tailscale_cli: /Applications/Tailscale.app/Contents/MacOS/Tailscale

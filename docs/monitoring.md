@@ -6,16 +6,18 @@ three through Homebrew and runs them as LaunchAgents of the login user.
 
 ## Open the dashboard
 
-Grafana listens only on the Mini. From another Mac, open a tunnel over
-Tailscale and leave it running.
+From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net>.
+The home page is the Mac mini health dashboard.
 
-```sh
-ssh -N -L 3000:127.0.0.1:3000 macmini-ai-server
-```
+Grafana listens only on the Mini. Ansible uses
+[Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to
+share it inside the tailnet, never on the public internet. Grafana is view-only
+and has no accounts or passwords, so tailnet access rules decide who can see it.
+Any device allowed to reach the Mini on TCP 443 can view the charts.
 
-Then open <http://localhost:3000>. The home page is the Mac mini health
-dashboard. Grafana is view-only and has no accounts or passwords. Anyone
-who can log in to the Mini can view it.
+Set `monitoring_tailscale_enabled` to false in the host variables and merge to
+stop sharing. Deployment stops without changing anything if port 443 already
+shares another service. Without Tailscale installed, Grafana stays local.
 
 ## Change it
 
@@ -40,7 +42,8 @@ Use `prometheus` or `node_exporter` in place of `grafana` for the others.
 
 ## Turn it off
 
-Set `monitoring_enabled` to false in the host variables and merge. This
+First stop sharing as described above. Then set `monitoring_enabled` to
+false in the host variables and merge. This
 stops managing the services but leaves them running. To stop them, run this
 on the Mini.
 

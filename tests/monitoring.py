@@ -36,6 +36,21 @@ case "$1" in
 esac
 """
 
+# Stores the same JSON shape that `tailscale serve status --json` prints.
+TAILSCALE = """#!/bin/bash
+set -eu
+[[ $1 == serve ]]
+state="$HOME/shares.json"
+case "$2 $3" in
+  'status --json') if [[ -e $state ]]; then cat "$state"; else echo '{}'; fi ;;
+  '--bg --https=443')
+    echo share >> "$HOME/tailscale"
+    printf '{"TCP":{"443":{"HTTPS":true}},"Web":{"mini.example.ts.net:443":{"Handlers":{"/":{"Proxy":"%s"}}}}}' "$4" > "$state" ;;
+  '--https=443 off') echo unshare >> "$HOME/tailscale"; rm "$state" ;;
+  *) exit 2 ;;
+esac
+"""
+
 
 class Healthy(BaseHTTPRequestHandler):
     target = "1"
@@ -61,7 +76,8 @@ class MonitoringRole(unittest.TestCase):
         self.agents = self.home / "Library/LaunchAgents"
         (self.home / "bin").mkdir()
         (self.home / "packages").write_text("git\n")
-        for name, script in (("brew", BREW), ("launchctl", LAUNCHCTL)):
+        for name, script in (("brew", BREW), ("launchctl", LAUNCHCTL),
+                             ("tailscale", TAILSCALE)):
             path = self.home / "bin" / name
             path.write_text(script)
             path.chmod(0o700)
@@ -76,7 +92,8 @@ class MonitoringRole(unittest.TestCase):
         settings = dict(llama_runtime_enabled=False, monitoring_health_retries=2,
                         monitoring_node_exporter_port=self.port,
                         monitoring_prometheus_port=self.port,
-                        monitoring_grafana_port=self.port, **extra)
+                        monitoring_grafana_port=self.port,
+                        monitoring_tailscale_cli=str(self.home / "bin/tailscale")) | extra
         result = subprocess.run(
             ["ansible-playbook", "-i", "inventory/localhost.yml", "site.yml",
              "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
@@ -133,6 +150,44 @@ class MonitoringRole(unittest.TestCase):
     def test_unreachable_host_metrics_fail_the_deployment(self):
         self.handler.target = "0"
         self.assertIn("Wait until Prometheus is collecting", self.apply(expect_success=False))
+
+    def tailscale_actions(self):
+        log = self.home / "tailscale"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def test_grafana_is_shared_once_and_can_be_unshared(self):
+        self.apply()
+        self.assertIn(f'"Proxy":"http://127.0.0.1:{self.port}"', (self.home / "shares.json").read_text())
+        self.assertIn("changed=0 ", self.apply())
+        self.assertEqual(self.tailscale_actions(), ["share"])
+        self.apply(monitoring_tailscale_enabled=False)
+        self.assertEqual(self.tailscale_actions(), ["share", "unshare"])
+
+    def assert_share_is_left_alone(self, **share):
+        share = {"TCP": {"443": {"HTTPS": True}}} | share
+        (self.home / "shares.json").write_text(json.dumps(share))
+        self.assertIn("already used by another service or is public", self.apply(expect_success=False))
+        self.assertEqual(json.loads((self.home / "shares.json").read_text()), share)
+        self.assertEqual(self.tailscale_actions(), [])
+
+    def test_another_shared_proxy_is_not_replaced(self):
+        self.assert_share_is_left_alone(
+            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:1"}}}})
+
+    def test_shared_files_are_not_replaced(self):
+        self.assert_share_is_left_alone(
+            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Path": "/tmp"}}}})
+
+    def test_shared_tcp_port_is_not_replaced(self):
+        self.assert_share_is_left_alone(TCP={"443": {"TCPForward": "127.0.0.1:1"}})
+
+    def test_public_share_is_rejected(self):
+        self.assert_share_is_left_alone(
+            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Proxy": f"http://127.0.0.1:{self.port}"}}}},
+            AllowFunnel={"mini.example.ts.net:443": True})
+
+    def test_missing_tailscale_keeps_grafana_local(self):
+        self.assertIn("available only on this Mac", self.apply(monitoring_tailscale_cli="/nonexistent"))
 
 
 if __name__ == "__main__":

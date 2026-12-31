@@ -32,6 +32,7 @@ jobs:
       - name: Test the monitoring role with simulated services
         run: python3 -B tests/monitoring.py
       - name: Bootstrap the disposable runner with real Homebrew
+        id: bootstrap
         run: |
           ./scripts/bootstrap.sh
           ./scripts/bootstrap.sh | tee "$RUNNER_TEMP/second-run.log"
@@ -40,7 +41,7 @@ jobs:
       - name: Query every dashboard panel through the real Grafana
         run: python3 -B tests/monitoring_live.py
       - name: Show monitoring logs after a failure
-        if: failure()
+        if: failure() && steps.bootstrap.outcome != 'skipped'
         run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log
 
   deploy:

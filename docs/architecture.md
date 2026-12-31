@@ -48,7 +48,8 @@ inference deployment. Power management stays manual.
 ## Host monitoring
 
 node_exporter, Prometheus and Grafana run as LaunchAgents and listen on
-loopback only. Configuration lives in `config/monitoring/` and history in
+loopback only. Tailscale Serve shares Grafana inside the tailnet.
+Configuration lives in `config/monitoring/` and history in
 `monitoring/`. See the [guide](monitoring.md).
 
 ## Planned serving path

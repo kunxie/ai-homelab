@@ -13,7 +13,7 @@
 
 - name: List missing monitoring formulas
   ansible.builtin.set_fact:
-    monitoring_missing: "{{ ['node_exporter', 'prometheus', 'grafana'] | difference(monitoring_formulas.stdout_lines) }}"
+    monitoring_missing: "{{ ['node_exporter', 'prometheus', 'grafana'] | reject('in', monitoring_formulas.stdout_lines) | list }}"
 
 - name: Preview missing monitoring formulas
   ansible.builtin.debug:
@@ -29,4 +29,8 @@
 
 - name: Configure and run the monitoring services
   ansible.builtin.include_tasks: configure.yml
+  when: not ansible_check_mode
+
+- name: Share Grafana over Tailscale
+  ansible.builtin.include_tasks: tailscale.yml
   when: not ansible_check_mode
