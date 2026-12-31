@@ -69,10 +69,23 @@ skipped. Unknown paths count as shared.
 - **Driver:** only the Windows NVIDIA driver. A Linux driver inside WSL2
   [breaks GPU access](https://docs.nvidia.com/cuda/wsl-user-guide/index.html).
 - **Storage:** models live in the Ubuntu file system, not on `C:`.
-- **GPU metrics:** [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter),
-  read by the Mini's Prometheus. The PC being off must not raise an error.
 - **vLLM:** a later experiment for many requests at once. It does not run beside
   `llama-server`, because both need most of the GPU memory.
+
+## Monitoring
+
+The PC gets the same coverage as the Mini. Its exporters run on the PC, and the
+Mini's Prometheus and Grafana collect and show both machines, so history stays
+available while the PC is off.
+
+| Exporter on the PC | Shows |
+|---|---|
+| [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter) | GPU load, memory, temperature and power |
+| [windows_exporter](https://github.com/prometheus-community/windows_exporter) | CPU, memory, disk and network of the whole PC |
+| [node_exporter](https://github.com/prometheus/node_exporter) | The Ubuntu side only |
+| `llama-server` | Token speed and requests |
+
+A PC that is off shows as a gap, not as a failed deployment.
 
 ## Deployment
 
@@ -94,9 +107,10 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 1. Keep the NVIDIA driver updated.
 2. In `.wslconfig`, keep 24 GB of memory and 8 GB of swap, and turn off the idle
    shutdown.
-3. Start Docker Desktop and Ubuntu at sign-in, and share the port with Tailscale
+3. Install windows_exporter.
+4. Start Docker Desktop and Ubuntu at sign-in, and share the port with Tailscale
    Serve.
-4. Register the PC's read-only deploy key on GitHub.
+5. Register the PC's read-only deploy key on GitHub.
 
 ## Milestones
 
