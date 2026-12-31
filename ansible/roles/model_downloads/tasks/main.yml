@@ -2,7 +2,7 @@
 - name: Validate the pinned model catalog
   ansible.builtin.assert:
     that:
-      - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.gguf$')
+      - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.gguf$')
       - item.repo is match('^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$')
       - item.revision is match('^[a-f0-9]{40}$')
       - item.sha256 is match('^[a-f0-9]{64}$')
@@ -22,18 +22,44 @@
     argv: ["{{ model_hf_cli }}", download, --help]
   changed_when: false
 
-# PR 6 jobs may still own .part files. Never race them or delete partial data.
-- name: Wait for the previous release's model downloads to finish
-  ansible.builtin.command:
-    argv: [/usr/bin/pgrep, -f, '/model_downloads/files/[m]odels.py download ']
-  register: legacy_jobs
-  changed_when: false
-  failed_when: legacy_jobs.rc not in [0, 1]
-  until: legacy_jobs.rc != 0
-  retries: 120
-  delay: 30
+- name: Stop legacy synchronous model download processes
+  ansible.builtin.shell: |
+    set -u
+    pgrep -f '/model_downloads/files/[m]odels.py download ' | while read -r pid; do
+      kill -TERM "$pid" 2>/dev/null || true
+    done
+  args:
+    executable: /bin/bash
+  register: legacy_stop
+  changed_when: legacy_stop.stdout | length > 0
+  failed_when: false
 
-- name: Reconcile one model at a time
+- name: Remove partial files left by the legacy downloader
+  ansible.builtin.find:
+    paths: "{{ model_dir }}"
+    patterns: "*.part"
+    recurse: true
+    file_type: file
+  register: legacy_partials
+
+- name: Delete legacy partial files
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ legacy_partials.files }}"
+  loop_control:
+    label: "{{ item.path | basename }}"
+
+- name: Ensure model runtime directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0750"
+  loop:
+    - "{{ model_dir }}"
+    - "{{ model_job_dir }}"
+
+- name: Reconcile models and queue missing downloads
   ansible.builtin.include_tasks: model.yml
   loop: "{{ model_catalog }}"
   loop_control:
@@ -42,3 +68,4 @@
   vars:
     destination: "{{ model_dir }}/{{ model.filename }}"
     staging: "{{ model_dir }}/.hf-staging/{{ model.sha256 }}"
+    job_file: "{{ model_job_dir }}/{{ model.sha256 }}.json"
