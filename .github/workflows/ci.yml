@@ -43,6 +43,12 @@ jobs:
           GIT_DEFAULT_HASH: sha256
         with:
           persist-credentials: false
+      - name: Add a 1.2 MB model to serve
+        run: |
+          folder="$HOME/Library/Application Support/macmini-ai-server/models/stories260K"
+          mkdir -p "$folder"
+          curl -fsSL --retry 3 -o "$folder/stories260K.gguf" \
+            https://huggingface.co/ggml-org/tiny-llamas/resolve/99dd1a73db5a37100bd4ae633f4cfce6560e1567/stories260K.gguf
       - name: Bootstrap the disposable runner with real Homebrew
         id: bootstrap
         run: |
@@ -52,13 +58,8 @@ jobs:
         shell: bash
       - name: Query every dashboard panel through the real Grafana
         run: python3 -B tests/monitoring_live.py
-      - name: Chat with a tiny model through the real llama-server
-        run: |
-          folder="$HOME/Library/Application Support/macmini-ai-server/models/stories260K"
-          mkdir "$folder"
-          curl -fsSL --retry 3 -o "$folder/stories260K.gguf" \
-            https://huggingface.co/ggml-org/tiny-llamas/resolve/99dd1a73db5a37100bd4ae633f4cfce6560e1567/stories260K.gguf
-          python3 -B tests/model_server_live.py
+      - name: Chat with a tiny model and chart its speed
+        run: python3 -B tests/model_server_live.py
       - name: Show service logs after a failure
         if: failure() && steps.bootstrap.outcome != 'skipped'
         run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log

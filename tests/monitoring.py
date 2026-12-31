@@ -85,8 +85,9 @@ class MonitoringRole(SimulatedMac):
         self.assertEqual(self.tailscale_actions(), ["share 8443"])
         config = self.root / "config/monitoring"
         self.assertIn("http_addr = 127.0.0.1\n", (config / "grafana.ini").read_text())
-        self.assertEqual((config / "dashboards/mactop.json").read_bytes(),
-                         (ANSIBLE / "roles/monitoring/files/dashboards/mactop.json").read_bytes())
+        for name in ("mactop.json", "llama-cpp.json"):
+            self.assertEqual((config / "dashboards" / name).read_bytes(),
+                             (ANSIBLE / "roles/monitoring/files/dashboards" / name).read_bytes())
         self.assertEqual(config.stat().st_mode & 0o777, 0o700)
 
         self.assertIn("changed=0 ", self.apply())
