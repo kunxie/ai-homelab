@@ -54,7 +54,7 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    mode: "0750"
+    mode: "0700"
   loop:
     - "{{ model_dir }}"
     - "{{ model_job_dir }}"
