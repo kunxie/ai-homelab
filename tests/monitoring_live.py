@@ -51,6 +51,11 @@ class LiveMonitoring(unittest.TestCase):
             reply = get(f"/api/datasources/proxy/uid/prometheus/api/v1/query?{urlencode({'query': expr})}")
             self.assertEqual(len(reply["data"]["result"]), 1, expr)
 
+    def test_prometheus_keeps_three_years_up_to_50_gb(self):
+        flags = get("/api/datasources/proxy/uid/prometheus/api/v1/status/flags")["data"]
+        self.assertEqual(flags["storage.tsdb.retention.time"], "3y")
+        self.assertEqual(flags["storage.tsdb.retention.size"], "50GiB")
+
     def test_services_listen_on_loopback_only(self):
         for port, name in PORTS.items():
             output = subprocess.run(

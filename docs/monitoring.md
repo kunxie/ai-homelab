@@ -30,7 +30,7 @@ health dashboard is `templates/dashboards/mac-mini.json.j2`. The mactop one is a
 unchanged copy of [dashboard 26047](https://grafana.com/grafana/dashboards/26047),
 revision 1. Its Total Power gauge treats 92 W as full scale. A deployment restarts
 only the services whose configuration changed. Prometheus keeps up to
-30 days or 5 GB of history, whichever is reached first.
+3 years or 50 GB of history, whichever is reached first.
 
 Grafana downloads nothing by itself. Ansible installs its Prometheus plugin at
 the version pinned in `monitoring_prometheus_plugin_version`.
