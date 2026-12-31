@@ -45,10 +45,18 @@ A failed check preserves the previous symlink. It cannot reverse changes
 Ansible already made. Service readiness and rollback belong to the future
 inference deployment. Power management stays manual.
 
+## Host monitoring
+
+mactop, node_exporter, Prometheus and Grafana run as LaunchAgents and listen on
+loopback only. Tailscale Serve shares Grafana inside the tailnet.
+Configuration lives in `config/monitoring/` and history in
+`monitoring/`. See the [guide](monitoring.md).
+
 ## Planned serving path
 
 Run llama-server natively for Metal acceleration. Bind inference to loopback.
 Use Caddy and Tailscale to restrict remote access to approved clients.
 Verify both allowed and denied requests before enabling routine use.
-Collect request latency, throughput and failures with Prometheus and Grafana.
+Add request latency, throughput and failures to the existing Prometheus
+and Grafana.
 Exclude prompts, responses and credentials from logs and metric labels.

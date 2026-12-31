@@ -30,7 +30,8 @@ Preview lists missing prerequisites and stops if any are absent. Otherwise
 it runs Ansible in check mode. Bootstrap reports the hardware, installs
 missing Git, GitHub CLI and Ansible Homebrew formulas, applies the local
 playbook and runs verification. It needs no sudo. It leaves existing
-models, network access, sleep settings and startup services alone.
+models, network access and sleep settings alone. It adds LaunchAgents
+for [monitoring](docs/monitoring.md), so log in to the desktop first.
 
 Run bootstrap again. Expect `changed=0` in the play recap and
 `Host bootstrap verified.` at the end. If interrupted, fix the reported
@@ -73,6 +74,13 @@ Ansible installs it when missing, preserves existing versions and logs
 `llama_runtime_enabled` to false stops managing the package and leaves
 the installed binary in place. This role does not download models, start
 a background server or open a network port.
+
+## Monitoring
+
+Grafana and Prometheus chart GPU, power, temperature, CPU, memory, disk and
+network use from mactop and node_exporter. Tailscale shares Grafana inside the tailnet. See the [monitoring guide](docs/monitoring.md).
+Run `python3 -B tests/monitoring.py` for offline tests. CI also queries every
+dashboard panel on a disposable Mac.
 
 ## Model downloads
 

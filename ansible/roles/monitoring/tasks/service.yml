@@ -1,0 +1,65 @@
+---
+- name: Write configuration files
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ monitoring_config }}/{{ item }}"
+    mode: "0600"
+  loop: "{{ service.configs }}"
+
+# The LaunchAgent records a digest of these files, so any change restarts the service.
+- name: Calculate configuration checksums
+  ansible.builtin.stat:
+    path: "{{ monitoring_config }}/{{ item }}"
+    checksum_algorithm: sha256
+  loop: "{{ service.configs }}"
+  register: service_configs
+
+- name: Compare the LaunchAgent with the desired definition
+  ansible.builtin.template:
+    src: launch_agent.plist.j2
+    dest: "{{ service_plist }}"
+    mode: "0644"
+  check_mode: true
+  register: service_definition
+  vars: &definition
+    config_digest: "{{ (service_configs.results | map(attribute='stat.checksum') | join ~ service.restart_on | default('')) | hash('sha256') }}"
+
+- name: Check whether the service is loaded
+  ansible.builtin.command: "launchctl print {{ service_domain }}/{{ service_label }}"
+  register: service_loaded
+  changed_when: false
+  failed_when: false
+
+# Stop before writing. If a run is interrupted, the next one sees an unloaded
+# service and starts it.
+- name: Stop a service whose definition or configuration changed
+  ansible.builtin.command: "launchctl bootout {{ service_domain }}/{{ service_label }}"
+  changed_when: true
+  when: service_loaded.rc == 0 and service_definition is changed
+  register: service_stopped
+
+- name: Write the LaunchAgent
+  ansible.builtin.template:
+    src: launch_agent.plist.j2
+    dest: "{{ service_plist }}"
+    mode: "0644"
+  vars: *definition
+
+# launchd can still be stopping the old process, so allow a few attempts.
+- name: Start the service
+  ansible.builtin.command:
+    argv: [launchctl, bootstrap, "{{ service_domain }}", "{{ service_plist }}"]
+  register: service_started
+  until: service_started.rc == 0
+  retries: 15
+  delay: 1
+  changed_when: true
+  when: service_loaded.rc != 0 or service_stopped is not skipped
+
+- name: Wait until the service is healthy
+  ansible.builtin.uri:
+    url: "{{ service.health }}"
+  register: service_health
+  until: service_health.status == 200
+  retries: "{{ monitoring_health_retries }}"
+  delay: 1

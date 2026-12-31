@@ -1,0 +1,41 @@
+# Managed by Ansible. Grafana is view-only: change dashboards in Git.
+[server]
+http_addr = 127.0.0.1
+http_port = {{ monitoring_grafana_port }}
+
+[paths]
+data = {{ monitoring_data }}/grafana
+logs = {{ monitoring_root }}/logs
+plugins = {{ monitoring_data }}/grafana/plugins
+provisioning = {{ monitoring_config }}/provisioning
+
+[log]
+mode = file
+
+[users]
+home_page = /d/mactop-apple-silicon-v5
+
+# No administrator exists, so there is no password to manage.
+[security]
+disable_initial_admin_creation = true
+
+[auth]
+disable_login_form = true
+
+[auth.anonymous]
+enabled = true
+org_role = Viewer
+
+# Avoid background downloads and calls to outside services.
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+check_for_plugin_updates = false
+
+[news]
+news_feed_enabled = false
+
+# Ansible installs the only plugin needed. The defaults would add about 20 more.
+[plugins]
+preinstall_disabled = true
+plugin_admin_enabled = false
