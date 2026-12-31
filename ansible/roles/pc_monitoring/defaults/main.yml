@@ -15,4 +15,5 @@ pc_exporters:
     sha256: 51174ff19cb52597d1aeb5605a1df176b9ef97dc71c54a13e1766e69eef3c071
     file: nvidia_gpu_exporter
     port: 9835
-    options: [--nvidia-smi-command=/usr/lib/wsl/lib/nvidia-smi]
+    # Reads the GPU through NVIDIA's library, not through nvidia-smi.
+    options: []

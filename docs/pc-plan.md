@@ -63,7 +63,7 @@ skipped. Unknown paths count as shared.
 - **Games:** vLLM holds its GPU memory while it runs. `docker stop ai-homelab-vllm-1` in
   Ubuntu frees it, and `docker start ai-homelab-vllm-1` brings it back.
 - **Docker:** the Docker Desktop already on Windows, which offers the NVIDIA runtime
-  to Ubuntu. It starts after signing in to Windows. Its other containers and images
+  to Ubuntu. It must be started by hand after signing in. Its other containers and images
   are left alone.
 - **No silent CPU fallback:** vLLM's CUDA image needs a GPU to start. For `llama-server`,
   deployment checks the GPU first, and a model that does not fit fails to load.
@@ -109,9 +109,11 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 1. Keep the NVIDIA driver updated.
 2. In `.wslconfig`, keep 24 GB of memory and 8 GB of swap, and turn off the idle
    shutdown.
-3. Start Docker Desktop and Ubuntu at sign-in.
-4. Remove the old vLLM share once, from Ubuntu:
-   `~/.local/bin/tailscale serve --https=443 off`. Ansible does not replace it by itself.
+3. Start Docker Desktop by hand after Windows restarts. It is kept out of the Windows startup
+   programs. Until it runs, vLLM is off and deployments to the PC fail with a message.
+4. Remove old Tailscale shares of port 443. `tailscale serve --https=443 off` cannot remove one that
+   was made before the PC was renamed. `tailscale serve reset` removes every share, so share SSH
+   again right after it: `tailscale serve --bg --tcp=22 tcp://localhost:22`.
 5. Allow deployments as described in [deployment](deployment.md).
 
 ## Milestones
