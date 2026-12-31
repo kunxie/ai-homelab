@@ -99,6 +99,23 @@ printf GGUF > "$7/$3"
         self.assertIn("already verified", self.apply())
         self.assertEqual(self.download_count(), 1)
 
+    def test_model_with_a_folder_is_published_there_and_reused(self):
+        self.model["folder"] = "two-file-model"
+        self.apply()
+        self.wait_for(self.job_finished, "download did not finish")
+        self.apply()
+        folder = self.models / "two-file-model"
+        self.assertEqual((folder / self.model["filename"]).read_bytes(), b"GGUF")
+        self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+        self.assertFalse((self.models / self.model["filename"]).exists())
+        self.assertIn("already verified", self.apply())
+        self.assertEqual(self.download_count(), 1)
+
+    def test_folder_outside_the_models_directory_is_rejected(self):
+        self.model["folder"] = "../escape"
+        self.assertIn("Validate the pinned model catalog", self.apply(False))
+        self.assertEqual(self.download_count(), 0)
+
     def test_running_download_is_kept_and_interrupted_download_is_retried(self):
         hold = self.home / "hold-download"
         hold.touch()

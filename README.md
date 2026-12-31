@@ -79,6 +79,8 @@ a background server or open a network port.
 The [catalog](ansible/roles/model_downloads/files/catalog.json) pins eight
 GGUF files by repository revision, size and SHA-256. They total 55.03 GB.
 Qwen3-ASR transcribes speech and needs its `mmproj` file to process audio.
+Single-file models sit directly in `models/`. A model with several files has its
+own folder, as [llama.cpp requires](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md).
 Only versioned releases manage production weights. Ansible installs
 [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli)
 through Homebrew, stops the old synchronous downloader, and removes its

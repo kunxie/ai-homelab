@@ -74,6 +74,12 @@
           - downloaded.stat.size == model.size
           - downloaded.stat.checksum == model.sha256
 
+    - name: Ensure the model's folder exists
+      ansible.builtin.file:
+        path: "{{ destination_dir }}"
+        state: directory
+        mode: "0700"
+
     - name: Publish the verified file on the same volume
       ansible.builtin.command:
         argv: [/bin/mv, -f, "{{ staging }}/{{ model.filename }}", "{{ destination }}"]
