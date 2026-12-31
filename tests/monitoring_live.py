@@ -41,7 +41,7 @@ class LiveMonitoring(unittest.TestCase):
             time.sleep(3)
 
     def test_mactop_dashboard_is_the_home_page(self):
-        self.assertEqual(get("/api/dashboards/home")["dashboard"]["uid"], "mactop-apple-silicon-v5")
+        self.assertEqual(get("/api/dashboards/home"), {"redirectUri": "/d/mactop-apple-silicon-v5"})
         self.assertTrue(get("/api/dashboards/uid/mactop-apple-silicon-v5")["dashboard"]["panels"])
 
     @unittest.skipIf(VIRTUAL, "mactop cannot run without hardware sensors")
