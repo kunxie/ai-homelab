@@ -1,16 +1,16 @@
 # Plan: the RTX 3090 Ti PC as a second AI server
 
-**Status:** the server, monitoring and updates are written but have not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
+**Status:** the server, monitoring and deployment are written but have not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
 service is stopped and disabled, and about 539 GB of disk is free.
 
 The Mac mini stays the always-on server with several models. The PC runs one strong
-model as a fast API for many requests at once, when it is on. Both are managed from this repository, each with its own settings.
+model as a fast API for many requests at once. Both are managed from this repository, each with its own settings.
 
 | | Mac mini | PC |
 |---|---|---|
 | **Hardware** | M5 Pro, 24 GB shared memory | i7-12700K, 32 GB RAM, RTX 3090 Ti with 24 GB |
 | **System** | macOS | Ubuntu 24.04 in WSL2 on Windows 11 |
-| **Availability** | Always on | On demand |
+| **Availability** | Always on | On most of the time |
 | **Inference** | `llama-server` with Metal | vLLM with CUDA, or `llama-server` |
 | **Services** | LaunchAgents | Docker Desktop and systemd |
 
@@ -95,22 +95,12 @@ request spends its time. Traces must never contain prompts or answers.
 
 ## Deployment
 
-The Mini accepts a pushed deployment, but the PC is often off, so it pulls:
+The PC gets pushed deployments, like the Mini, in its own `deploy-pc` job. See
+[deployment](deployment.md). If the PC is off, only that job fails, and the next merge tries
+again. You can also rerun the job when the PC is back.
 
-1. After CI passes on `main`, a job moves the `pc-release` branch to that commit if it
-   affects the PC.
-2. Every 15 minutes, a systemd timer on the PC fetches that branch.
-3. If the commit is new, the PC runs its playbook, which includes the checks. A failed
-   update is tried again. When a model finishes downloading, the playbook runs once
-   more to verify and serve it.
-
-A PC that was off catches up when it starts. The repository is public, so the PC needs
-no key. **Whoever can move `pc-release` can run code on the PC**, so only the CI job should.
-
-```sh
-systemctl --user list-timers ai-homelab-update.timer
-journalctl --user -u ai-homelab-update -n 50
-```
+A model that finishes downloading is verified and served by the next deployment. Rerun the
+job, or run `./scripts/pc.sh` in Ubuntu, to do it right away.
 
 ## One-time setup by hand
 
@@ -122,6 +112,7 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 3. Start Docker Desktop and Ubuntu at sign-in.
 4. Remove the old vLLM share once, from Ubuntu:
    `~/.local/bin/tailscale serve --https=443 off`. Ansible does not replace it by itself.
+5. Allow deployments as described in [deployment](deployment.md).
 
 ## Milestones
 
@@ -130,7 +121,7 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 3. **Serve one model:** `ansible/pc.yml` runs vLLM with gpt-oss-20b. Apply it with
    `./scripts/pc.sh` in Ubuntu, and again when the model has downloaded. Then check the
    speed and the API.
-4. **Monitoring and updates:** written. They start with the first `./scripts/pc.sh`.
+4. **Monitoring and deployment:** written. Monitoring starts with the first `./scripts/pc.sh`.
 5. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
    once, then gpt-oss-20b on both machines.
 6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.

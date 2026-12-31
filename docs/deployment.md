@@ -1,11 +1,11 @@
 # Push-based deployment
 
-A merge deploys to the Mini only if it affects the Mini. CI compares it with the last
-commit whose `deploy` job succeeded. Changes to docs and tests are not deployed. To
+A merge deploys only to the machines it affects: the `deploy` job updates the Mini and
+`deploy-pc` the PC. CI compares each machine with the last commit its job deployed. Changes to docs and tests are not deployed. To
 see the decision, open the summary of the run on `main`.
 
 Only enable this workflow in a trusted repository. A commit on main can
-execute code as the Mini login user. Restrict who can update main and
+execute code as the login user of both machines. Restrict who can update main and
 review workflow and playbook changes. The receiver validates the current
 main revision. CI approval is enforced by the workflow, not by the receiver.
 
@@ -29,7 +29,7 @@ main revision. CI approval is enforced by the workflow, not by the receiver.
    status 403 until both the subject and `workflow_ref` match. Save the client ID and audience as repository
    variables `TS_CLIENT_ID` and `TS_AUDIENCE`.
 4. From a reviewed checkout on the admin Mac, run
-   `./scripts/install-cd.sh macmini-ai-server`. It requires a trusted SSH
+   `./scripts/install-cd.sh macmini macmini-ai-server`. It requires a trusted SSH
    alias with a known host key and authenticated GitHub CLI. It pins the
    server host key, installs a restricted command, tests shell denial,
    and stores a new dedicated private key as `MINI_DEPLOY_KEY`. The key
@@ -39,6 +39,19 @@ main revision. CI approval is enforced by the workflow, not by the receiver.
    above steps. Merge a reviewed change and check the deploy job log for
    the commit ID. Inspect the Mini with
    `readlink "$HOME/Library/Application Support/macmini-ai-server/current"`.
+
+## Add the PC
+
+The PC uses the same Tailscale identity and tag, with its own key and receiver.
+
+1. Run `./scripts/pc.sh` once in Ubuntu, so that long first downloads do not run in CI.
+2. In the tailnet policy, also allow `tag:macmini-cd` to reach `kuns-pc` on TCP 22.
+3. From a reviewed checkout on the admin Mac, run `./scripts/install-cd.sh pc kuns-pc`. It
+   stores a new key as `PC_DEPLOY_KEY`.
+4. Set the repository variable `PC_CD_ENABLED` to `true`.
+
+The receiver keeps its own checkout in `~/.local/share/ai-homelab/repo`. To disable
+deployments to the PC, set `PC_CD_ENABLED` to `false`.
 
 ## Failure and recovery
 

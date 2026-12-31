@@ -1,5 +1,0 @@
----
-pc_updates_repository: https://github.com/kunxie/ai-homelab.git
-# CI moves this branch to each tested commit that affects the PC.
-pc_updates_branch: pc-release
-pc_updates_interval: 15min

@@ -1,4 +1,20 @@
 ---
+- name: Read the user name
+  ansible.builtin.command: id -un
+  register: pc_user
+  changed_when: false
+
+- name: Check whether services run without an open terminal
+  ansible.builtin.command:
+    argv: [loginctl, show-user, "{{ pc_user.stdout }}", --property=Linger, --value]
+  register: pc_linger
+  changed_when: false
+
+- name: Keep services running without an open terminal
+  ansible.builtin.command: loginctl enable-linger
+  changed_when: true
+  when: pc_linger.stdout != 'yes'
+
 - name: Create the user service directory
   ansible.builtin.file:
     path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"

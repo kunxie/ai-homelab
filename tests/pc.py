@@ -176,20 +176,17 @@ class PC(SimulatedMac):
         self.assertIn("Serving no models yet.", self.configure(**options))
         self.assertIn("changed=0 ", self.configure(**options))
         self.assertEqual((self.home / "systemd").read_text().splitlines(),
-                         ["restart ai-homelab-update.timer", "restart ai-homelab-test_exporter.service"])
+                         ["restart ai-homelab-test_exporter.service"])
         self.assertTrue((self.home / "linger").exists())
         self.assertEqual(self.tailscale_actions(), [f"share {self.exporter['port']}", "share 443"])
         units = self.home / ".config/systemd/user"
         self.assertIn(f"--web.listen-address=127.0.0.1:{self.exporter['port']} --extra\n",
                       (units / "ai-homelab-test_exporter.service").read_text())
-        # Otherwise systemd would kill the model downloads when an update ends.
-        self.assertIn("KillMode=process\n", (units / "ai-homelab-update.service").read_text())
 
     def test_exporter_with_a_wrong_checksum_is_not_started(self):
         self.exporter["sha256"] = "0" * 64
         self.assertIn("checksum", self.configure(expect_success=False).lower())
-        # The update timer is already running, so a fix can still arrive.
-        self.assertEqual((self.home / "systemd").read_text(), "restart ai-homelab-update.timer\n")
+        self.assertFalse((self.home / "systemd").exists())
 
     def test_chosen_models_are_in_the_catalog(self):
         """Read the real settings of every machine."""

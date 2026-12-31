@@ -51,6 +51,7 @@ class Affected(unittest.TestCase):
                 ("ansible/roles/brand_new/tasks/main.yml", ["macmini", "pc"]),
                 ("ansible/roles/served_models/tasks/main.yml", ["macmini", "pc"]),
                 ("scripts/pc.sh", ["pc"]),
+                ("scripts/deploy-pc.sh", ["pc"]),
                 ("scripts/verify.sh", ["macmini", "pc"]),
                 ("docs/monitoring.md", []),
                 ("tests/models.py", []),

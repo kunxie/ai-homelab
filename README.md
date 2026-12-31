@@ -53,7 +53,7 @@ run the same isolated checks locally.
 
 ```sh
 shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py pc_updates.py smoke.sh deploy.sh
+python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py pc_scripts.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
@@ -82,8 +82,8 @@ Mini. This separate playbook requires administrator approval for writes.
 | Other `roles/` | Mac mini only |
 
 A merge deploys to a machine only if it changes that machine's files or shared ones.
-`scripts/affected.py` holds the rules. Run `./scripts/pc.sh` once in Ubuntu on the PC. From
-then on it fetches its updates itself. See the [PC plan](docs/pc-plan.md).
+`scripts/affected.py` holds the rules. Run `./scripts/pc.sh` in Ubuntu to set up the PC by
+hand the first time. See the [PC plan](docs/pc-plan.md).
 
 ## llama.cpp runtime
 

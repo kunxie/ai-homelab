@@ -1,4 +1,4 @@
-"""Run the PC's update and setup scripts with a real Git repository."""
+"""Run the PC's deployment and setup scripts with a real Git repository."""
 import os
 from pathlib import Path
 import subprocess
@@ -6,7 +6,6 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-UPDATE = ROOT / "ansible/roles/pc_updates/files/update.sh"
 SETUP = """#!/bin/bash
 [[ ! -e $HOME/fail ]] || exit 1
 echo VERSION >> "$HOME/applied-versions"
@@ -36,63 +35,62 @@ class Scripts(unittest.TestCase):
         path.chmod(0o700)
 
 
-class Update(Scripts):
+class Deploy(Scripts):
     def setUp(self):
         super().setUp()
-        self.root = self.home / "data"
-        (self.root / "model-jobs").mkdir(parents=True)
+        self.add_command("flock", "exit 0")
         self.origin = self.home / "origin"
-        self.git("init", "--quiet", "--initial-branch=pc-release", self.origin, inside=False)
-        self.add_command("pgrep", "exit 1")
+        self.git("init", "--quiet", "--object-format=sha256", "--initial-branch=main", self.origin, inside=False)
+        # Fetch from the local repository instead of GitHub.
+        self.env.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0=f"url.{self.origin}.insteadOf",
+                        GIT_CONFIG_VALUE_0="https://github.com/kunxie/ai-homelab.git")
 
     def git(self, *args, inside=True):
         where = ["-C", self.origin] if inside else []
-        subprocess.run(["git", *where, *args], env=self.env, check=True)
+        return subprocess.run(["git", *where, *args], env=self.env, check=True, text=True,
+                              stdout=subprocess.PIPE).stdout.strip()
 
-    def release(self, version):
+    def merge(self, version):
         (self.origin / "scripts").mkdir(exist_ok=True)
         script = self.origin / "scripts/pc.sh"
         script.write_text(SETUP.replace("VERSION", version))
         script.chmod(0o755)
         self.git("add", "--all")
         self.git("commit", "--quiet", "--message", version)
+        return self.git("rev-parse", "HEAD")
 
-    def update(self, **options):
-        return self.run_script(UPDATE, self.root, self.origin, "pc-release", **options)
+    def deploy(self, request, **options):
+        self.env["SSH_ORIGINAL_COMMAND"] = request
+        return self.run_script(ROOT / "scripts/deploy-pc.sh", **options)
 
     def applied(self):
         log = self.home / "applied-versions"
         return log.read_text().split() if log.exists() else []
 
-    def test_each_release_is_applied_once(self):
-        self.release("one")
-        self.update()
-        self.assertEqual(self.update(), "")
-        self.release("two")
-        self.update()
+    def test_only_the_latest_main_is_deployed(self):
+        first = self.merge("one")
+        self.assertIn(f"Verified deployment {first}", self.deploy(f"deploy {first}"))
+        second = self.merge("two")
+        self.assertIn("Rejected stale", self.deploy(f"deploy {first}", status=1))
+        self.deploy(f"deploy {second}")
         self.assertEqual(self.applied(), ["one", "two"])
 
-    def test_failed_update_is_tried_again(self):
-        self.release("one")
+    def test_other_commands_are_rejected(self):
+        commit = self.merge("one")
+        for request in ("", "true", f"deploy {commit}; id", f"deploy {commit}\nid", "deploy main"):
+            self.deploy(request, status=2)
+        self.assertEqual(self.applied(), [])
+
+    def test_failed_setup_fails_the_deployment(self):
+        commit = self.merge("one")
         (self.home / "fail").touch()
-        self.update(status=1)
-        (self.home / "fail").unlink()
-        self.update()
-        self.assertEqual(self.applied(), ["one"])
+        self.assertNotIn("Verified", self.deploy(f"deploy {commit}", status=1))
 
-    def test_release_is_applied_again_when_its_downloads_finish(self):
-        self.release("one")
-        self.update()
-        (self.root / "model-jobs/model.json").touch()
-        self.add_command("pgrep", "exit 0")
-        self.update()
-        self.assertEqual(self.applied(), ["one"])
-        self.add_command("pgrep", "exit 1")
-        self.update()
-        self.assertEqual(self.applied(), ["one", "one"])
-
-    def test_missing_branch_is_an_error(self):
-        self.update(status=128)
+    def test_second_deployment_does_not_start(self):
+        commit = self.merge("one")
+        self.add_command("flock", "exit 1")
+        self.assertIn("Another deployment", self.deploy(f"deploy {commit}", status=1))
+        self.assertEqual(self.applied(), [])
 
 
 class Setup(Scripts):
