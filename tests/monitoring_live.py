@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 GRAFANA = "http://127.0.0.1:3000"
-PORTS = {3000: "grafana", 9090: "prometheus", 9100: "node_exporter"}
+PORTS = {3000: "grafana", 9090: "prometheus", 9100: "node_exporter", 9101: "mactop"}
 
 
 def get(path):
@@ -34,6 +34,14 @@ class LiveMonitoring(unittest.TestCase):
                     del waiting[name]
             self.assertLess(time.monotonic(), deadline, f"no data: {list(waiting)}")
             time.sleep(3)
+
+    def test_mactop_dashboard_is_the_home_page_and_has_data(self):
+        self.assertEqual(get("/api/dashboards/home")["dashboard"]["uid"], "mactop-apple-silicon-v5")
+        self.assertTrue(get("/api/dashboards/uid/mactop-apple-silicon-v5")["dashboard"]["panels"])
+        # Virtual Macs lack GPU, power and temperature sensors, so check only shared readings.
+        for expr in ("mactop_cpu_usage_percent", 'mactop_memory_gb{type="used"}', "mactop_system_info"):
+            reply = get(f"/api/datasources/proxy/uid/prometheus/api/v1/query?{urlencode({'query': expr})}")
+            self.assertEqual(len(reply["data"]["result"]), 1, expr)
 
     def test_services_listen_on_loopback_only(self):
         for port, name in PORTS.items():

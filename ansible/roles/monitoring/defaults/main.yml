@@ -5,6 +5,7 @@ monitoring_data: "{{ monitoring_root }}/monitoring"
 monitoring_plugin_file: "{{ monitoring_data }}/grafana/plugins/prometheus/plugin.json"
 monitoring_agents_dir: "{{ lookup('env', 'HOME') }}/Library/LaunchAgents"
 monitoring_node_exporter_port: 9100
+monitoring_mactop_port: 9101
 monitoring_prometheus_port: 9090
 monitoring_grafana_port: 3000
 # Grafana 13.2 and later ship without this plugin.

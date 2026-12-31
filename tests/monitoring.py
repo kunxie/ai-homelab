@@ -10,7 +10,7 @@ import threading
 import unittest
 
 ANSIBLE = Path(__file__).resolve().parents[1] / "ansible"
-SERVICES = ["node_exporter", "prometheus", "grafana"]
+SERVICES = ["node_exporter", "mactop", "prometheus", "grafana"]
 BREW = """#!/bin/bash
 set -eu
 case "$1" in
@@ -61,7 +61,7 @@ esac
 
 
 class Healthy(BaseHTTPRequestHandler):
-    target = "1"
+    target = "2"
 
     def do_GET(self):
         body = json.dumps({"data": {"result": [{"value": [0, self.target]}]}}).encode()
@@ -99,6 +99,7 @@ class MonitoringRole(unittest.TestCase):
     def apply(self, *flags, expect_success=True, **extra):
         settings = dict(llama_runtime_enabled=False, monitoring_health_retries=2,
                         monitoring_node_exporter_port=self.port,
+                        monitoring_mactop_port=self.port,
                         monitoring_prometheus_port=self.port,
                         monitoring_grafana_port=self.port,
                         monitoring_tailscale_cli=str(self.home / "bin/tailscale")) | extra
@@ -118,22 +119,27 @@ class MonitoringRole(unittest.TestCase):
         return actions
 
     def test_preview_changes_nothing(self):
-        self.assertIn("Would install node_exporter, prometheus, grafana", self.apply("--check"))
+        self.assertIn("Would install node_exporter, mactop, prometheus, grafana", self.apply("--check"))
         self.assertFalse(self.root.exists())
         self.assertFalse(self.agents.exists())
         self.assertFalse((self.home / "installs").exists())
 
     def test_services_are_installed_once_and_restarted_only_when_needed(self):
         self.apply()
-        self.assertEqual((self.home / "installs").read_text(), "node_exporter prometheus grafana\n")
+        self.assertEqual((self.home / "installs").read_text(), "node_exporter mactop prometheus grafana\n")
         self.assertEqual(self.launchd_actions(), [f"start {name}" for name in SERVICES])
         for name in SERVICES:
             agent = plistlib.loads((self.agents / f"com.macmini-ai-server.{name}.plist").read_bytes())
             self.assertTrue(agent["RunAtLoad"] and agent["KeepAlive"])
-            if name != "grafana":
+            if name in ("node_exporter", "prometheus"):
                 self.assertIn(f"--web.listen-address=127.0.0.1:{self.port}", agent["ProgramArguments"])
+            if name == "mactop":
+                self.assertEqual(agent["ProgramArguments"][-2:], ["--prometheus", f"127.0.0.1:{self.port}"])
+                self.assertEqual(agent["StandardOutPath"], "/dev/null")
         config = self.root / "config/monitoring"
         self.assertIn("http_addr = 127.0.0.1\n", (config / "grafana.ini").read_text())
+        self.assertEqual((config / "dashboards/mactop.json").read_bytes(),
+                         (ANSIBLE / "roles/monitoring/files/dashboards/mactop.json").read_bytes())
         self.assertEqual(config.stat().st_mode & 0o777, 0o700)
 
         self.assertIn("changed=0 ", self.apply())
@@ -163,8 +169,8 @@ class MonitoringRole(unittest.TestCase):
         self.assertIn("Log in to the Mac desktop", self.apply(expect_success=False))
         self.assertFalse(self.agents.exists())
 
-    def test_unreachable_host_metrics_fail_the_deployment(self):
-        self.handler.target = "0"
+    def test_one_unreachable_collector_fails_the_deployment(self):
+        self.handler.target = "1"
         self.assertIn("Wait until Grafana can read", self.apply(expect_success=False))
 
     def tailscale_actions(self):

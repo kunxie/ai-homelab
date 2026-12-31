@@ -77,8 +77,8 @@ a background server or open a network port.
 
 ## Monitoring
 
-Grafana, Prometheus and node_exporter chart CPU, memory, disk and network
-use. Tailscale shares Grafana inside the tailnet. See the [monitoring guide](docs/monitoring.md).
+Grafana and Prometheus chart GPU, power, temperature, CPU, memory, disk and
+network use from mactop and node_exporter. Tailscale shares Grafana inside the tailnet. See the [monitoring guide](docs/monitoring.md).
 Run `python3 -B tests/monitoring.py` for offline tests. CI also queries every
 dashboard panel on a disposable Mac.
 

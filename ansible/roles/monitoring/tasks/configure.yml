@@ -36,6 +36,13 @@
     path: "{{ monitoring_agents_dir }}"
     state: directory
 
+# Copied unchanged because Ansible would misread Grafana's own placeholders.
+- name: Install the existing mactop dashboard
+  ansible.builtin.copy:
+    src: dashboards/mactop.json
+    dest: "{{ monitoring_config }}/dashboards/mactop.json"
+    mode: "0600"
+
 - name: Look for the Grafana plugin that reads Prometheus
   ansible.builtin.stat:
     path: "{{ monitoring_plugin_file }}"
@@ -79,6 +86,16 @@
         - --log.level=warn
       configs: []
       health: "http://127.0.0.1:{{ monitoring_node_exporter_port }}/metrics"
+    - name: mactop
+      command:
+        - "{{ monitoring_prefix.stdout }}/opt/mactop/bin/mactop"
+        - --headless
+        - --prometheus
+        - "127.0.0.1:{{ monitoring_mactop_port }}"
+      configs: []
+      # It also prints every sample, which would add about 1 GB of logs a day.
+      discard_output: true
+      health: "http://127.0.0.1:{{ monitoring_mactop_port }}/metrics"
     - name: prometheus
       command:
         - "{{ monitoring_prefix.stdout }}/opt/prometheus/bin/prometheus"
@@ -115,11 +132,11 @@
     service_plist: "{{ monitoring_agents_dir }}/com.macmini-ai-server.{{ service.name }}.plist"
     service_domain: "gui/{{ monitoring_uid.stdout }}"
 
-- name: Wait until Grafana can read host metrics from Prometheus
+- name: Wait until Grafana can read metrics from both collectors
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=up%7Bjob%3D%22node%22%7D"
+    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=sum(up)"
     return_content: true
   register: monitoring_target
-  until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == ['1']
+  until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == ['2']
   retries: "{{ monitoring_health_retries }}"
   delay: 1

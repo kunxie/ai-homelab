@@ -1,13 +1,16 @@
 # Mac mini monitoring
 
-node_exporter reads CPU, memory, disk and network figures. Prometheus
-collects them every 15 seconds. Grafana charts them. Ansible installs all
-three through Homebrew and runs them as LaunchAgents of the login user.
+[mactop](https://github.com/metaspartan/mactop) reads GPU, power, temperature,
+CPU and memory figures from Apple Silicon. node_exporter adds free disk space
+and uptime. Prometheus collects both every 15 seconds and Grafana charts them.
+Ansible installs all four through Homebrew and runs them as LaunchAgents of the
+login user.
 
 ## Open the dashboard
 
 From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net>.
-The home page is the Mac mini health dashboard.
+The home page is the mactop dashboard. Open Dashboards, then Mac mini health,
+for free disk space, uptime and network use.
 
 Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to
@@ -22,7 +25,9 @@ shares another service. Without Tailscale installed, Grafana stays local.
 ## Change it
 
 Edit files in `ansible/roles/monitoring/` and merge a pull request. The
-dashboard is `templates/dashboards/mac-mini.json.j2`. A deployment restarts
+health dashboard is `templates/dashboards/mac-mini.json.j2`. The mactop one is an
+unchanged copy of [dashboard 26047](https://grafana.com/grafana/dashboards/26047),
+revision 1. Its Total Power gauge treats 92 W as full scale. A deployment restarts
 only the services whose configuration changed. Prometheus keeps up to
 30 days or 5 GB of history, whichever is reached first.
 
@@ -41,7 +46,7 @@ launchctl kickstart -k "gui/$(id -u)/com.macmini-ai-server.grafana"
 tail "$HOME/Library/Application Support/macmini-ai-server/logs/grafana.log"
 ```
 
-Use `prometheus` or `node_exporter` in place of `grafana` for the others.
+Use `prometheus`, `mactop` or `node_exporter` in place of `grafana` for the others.
 
 ## Turn it off
 
@@ -51,7 +56,7 @@ stops managing the services but leaves them running. To stop them, run this
 on the Mini.
 
 ```sh
-for name in grafana prometheus node_exporter; do
+for name in grafana prometheus mactop node_exporter; do
   launchctl bootout "gui/$(id -u)/com.macmini-ai-server.$name"
   rm "$HOME/Library/LaunchAgents/com.macmini-ai-server.$name.plist"
 done

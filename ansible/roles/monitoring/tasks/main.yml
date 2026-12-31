@@ -13,7 +13,7 @@
 
 - name: List missing monitoring formulas
   ansible.builtin.set_fact:
-    monitoring_missing: "{{ ['node_exporter', 'prometheus', 'grafana'] | reject('in', monitoring_formulas.stdout_lines) | list }}"
+    monitoring_missing: "{{ ['node_exporter', 'mactop', 'prometheus', 'grafana'] | reject('in', monitoring_formulas.stdout_lines) | list }}"
 
 - name: Preview missing monitoring formulas
   ansible.builtin.debug:

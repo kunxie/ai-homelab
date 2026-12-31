@@ -16,7 +16,7 @@
   <key>KeepAlive</key>
   <true/>
   <key>StandardOutPath</key>
-  <string>{{ (monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
+  <string>{{ ('/dev/null' if service.discard_output | default(false) else monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
   <key>StandardErrorPath</key>
   <string>{{ (monitoring_root ~ '/logs/' ~ service.name ~ '.log') | escape }}</string>
 </dict>
