@@ -16,10 +16,10 @@ main revision. CI approval is enforced by the workflow, not by the receiver.
    `https://token.actions.githubusercontent.com`, write access to auth keys
    and only this tag. Require the main branch subject. For this repository
    the immutable subject is
-   `repo:kunxie@7483345/macmini-ai-server@1518688389:ref:refs/heads/main`.
+   `repo:kunxie@7483345/ai-homelab@1518688389:ref:refs/heads/main`.
    Confirm the prefix with
-   `gh api repos/kunxie/macmini-ai-server/actions/oidc/customization/sub`
-   if moving the repository. Save the client ID and audience as repository
+   `gh api repos/kunxie/ai-homelab/actions/oidc/customization/sub`
+   if moving or renaming the repository. Deployment fails until this matches. Save the client ID and audience as repository
    variables `TS_CLIENT_ID` and `TS_AUDIENCE`.
 4. From a reviewed checkout on the admin Mac, run
    `./scripts/install-cd.sh macmini-ai-server`. It requires a trusted SSH
