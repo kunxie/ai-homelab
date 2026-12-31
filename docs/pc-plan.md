@@ -1,17 +1,17 @@
 # Plan: the RTX 3090 Ti PC as a second AI server
 
-**Status:** agreed direction, not built yet. SSH works as `kuns-pc`. The old vLLM
+**Status:** the playbook exists but has not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
 service is stopped and disabled, and about 539 GB of disk is free.
 
-The Mac mini stays the always-on server. The PC runs heavier models when it is
-on. Both are managed from this repository, each with its own settings.
+The Mac mini stays the always-on server with several models. The PC runs one strong
+model as a fast API for many requests at once, when it is on. Both are managed from this repository, each with its own settings.
 
 | | Mac mini | PC |
 |---|---|---|
 | **Hardware** | M5 Pro, 24 GB shared memory | i7-12700K, 32 GB RAM, RTX 3090 Ti with 24 GB |
 | **System** | macOS | Ubuntu 24.04 in WSL2 on Windows 11 |
 | **Availability** | Always on | On demand |
-| **Inference** | `llama-server` with Metal | `llama-server` with CUDA |
+| **Inference** | `llama-server` with Metal | vLLM with CUDA, or `llama-server` |
 | **Services** | LaunchAgents | Docker Desktop and systemd |
 
 <details>
@@ -21,7 +21,7 @@ on. Both are managed from this repository, each with its own settings.
 flowchart LR
   L[Laptop] -->|tailnet HTTPS| M[Mac mini: llama-server, Prometheus, Grafana]
   L -->|tailnet HTTPS| W[PC: Tailscale on Windows]
-  W -->|localhost| U[WSL2: llama-server container on the 3090 Ti]
+  W -->|localhost| U[WSL2: vLLM container on the 3090 Ti]
   M -->|scrape metrics| W
 ```
 
@@ -54,14 +54,19 @@ skipped. Unknown paths count as shared.
 
 ## Decisions
 
-- **Runtime:** the official `ghcr.io/ggml-org/llama.cpp:server-cuda` image, pinned
-  by digest. The project only checks that these images build, so deployment must
-  test each new digest on the PC.
+- **Engine:** vLLM, the usual choice for serving many requests on NVIDIA GPUs. It serves
+  one model and has no chat page.
+- **Second engine:** set `pc_engine: llama_server` in `host_vars/pc.yml` to compare both on the
+  same GPU. Add a GGUF model to `model_names` for it. Only one engine runs, because each
+  needs most of the GPU memory.
+- **Images:** the official images of both projects, pinned by digest.
+- **Games:** vLLM holds its GPU memory while it runs. `docker stop ai-homelab-vllm-1` in
+  Ubuntu frees it, and `docker start ai-homelab-vllm-1` brings it back.
 - **Docker:** the Docker Desktop already on Windows, which offers the NVIDIA runtime
   to Ubuntu. It starts after signing in to Windows. Its other containers and images
   are left alone.
-- **No silent CPU fallback:** deployment fails unless the test model is loaded on
-  the GPU.
+- **No silent CPU fallback:** vLLM's CUDA image needs a GPU to start. For `llama-server`,
+  deployment checks the GPU first, and a model that does not fit fails to load.
 - **Network:** Tailscale runs only on Windows, as
   [Tailscale recommends](https://tailscale.com/docs/install/windows/wsl2). Tailscale
   Serve shares the port that Docker Desktop publishes on localhost. As on the
@@ -69,8 +74,6 @@ skipped. Unknown paths count as shared.
 - **Driver:** only the Windows NVIDIA driver. A Linux driver inside WSL2
   [breaks GPU access](https://docs.nvidia.com/cuda/wsl-user-guide/index.html).
 - **Storage:** models live in the Ubuntu file system, not on `C:`.
-- **vLLM:** a later experiment for many requests at once. It does not run beside
-  `llama-server`, because both need most of the GPU memory.
 
 ## Monitoring
 
@@ -83,7 +86,7 @@ available while the PC is off.
 | [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter) | GPU load, memory, temperature and power |
 | [windows_exporter](https://github.com/prometheus-community/windows_exporter) | CPU, memory, disk and network of the whole PC |
 | [node_exporter](https://github.com/prometheus/node_exporter) | The Ubuntu side only |
-| `llama-server` | Token speed and requests |
+| vLLM or `llama-server` | Token speed and requests |
 
 A PC that is off shows as a gap, not as a failed deployment.
 
@@ -115,16 +118,16 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 ## Milestones
 
 1. **Inspect:** done.
-2. **Separate the machines:** give each its own playbook, settings and model list, and
-   deploy only what changed. The Mini must still report `changed=0`.
-3. **Serve one model:** run the container, then check the GPU, the chat page and
-   the API.
-4. **Add the rest:** verified model downloads, metrics and the pull deployment.
-5. **Compare:** run the same models and prompts on both machines.
+2. **Separate the machines:** done. Each has its own playbook, settings and model list.
+3. **Serve one model:** `ansible/pc.yml` runs vLLM with gpt-oss-20b. Apply it with
+   `./scripts/pc.sh` in Ubuntu, and again when the model has downloaded. Then check the
+   speed and the API.
+4. **Add the rest:** metrics and the pull deployment.
+5. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
+   once, then gpt-oss-20b on both machines.
 6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.
 
 ## Open questions
 
-- Is the PC still used for games? If so, it needs a simple way to free the GPU.
 - Which models belong on the PC? The comparison should decide.
 - Should one address cover both servers later?

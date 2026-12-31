@@ -58,42 +58,19 @@
       configs: []
       health: "http://127.0.0.1:{{ model_server_port }}/health"
 
-# An mmproj file belongs to another model and cannot be served alone.
-- name: Find the models that are ready
-  ansible.builtin.find:
-    paths: "{{ model_server_models_dir }}"
-    patterns: "*.gguf"
-    excludes: "mmproj*"
-    recurse: true
-    depth: 2
-  register: model_server_files
-
-# The router lists models at startup, so ask it to look again after each deployment.
-- name: List the models through the public address
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ model_server_port }}/models?reload=1"
-    headers:
-      Host: "{{ model_server_url | urlsplit('netloc') }}"
-      Origin: "{{ model_server_url }}"
-  register: model_server_list
-
-- name: Name the ready models
-  ansible.builtin.set_fact:
-    model_server_ready: "{{ model_server_files.files | map(attribute='path') | map('dirname') | map('basename') | unique | sort }}"
-
-- name: Require every ready model to be served
-  ansible.builtin.assert:
-    that: model_server_missing | length == 0
-    fail_msg: "llama-server does not list {{ model_server_missing | join(', ') }}."
-    success_msg: "Serving {{ model_server_ready | join(', ') or 'no models yet' }}."
+- name: Check the served models
+  ansible.builtin.include_role:
+    name: served_models
   vars:
-    model_server_missing: "{{ model_server_ready | difference(model_server_list.json.data | map(attribute='id')) }}"
+    served_models_dir: "{{ model_server_models_dir }}"
+    served_models_port: "{{ model_server_port }}"
+    served_models_url: "{{ model_server_url }}"
 
 - name: Tell Prometheus which models to measure
   ansible.builtin.copy:
     content: |
       [
-      {% for model in model_server_ready %}
+      {% for model in served_models_ready %}
         {"targets": ["127.0.0.1:{{ model_server_port }}"], "labels": {"model": "{{ model }}", "__param_model": "{{ model }}"}}{{ '' if loop.last else ',' }}
       {% endfor %}
       ]

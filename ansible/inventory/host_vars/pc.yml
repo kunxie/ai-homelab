@@ -1,0 +1,19 @@
+---
+# Folder names from the shared catalog. Removing one keeps its files and keeps serving it.
+model_names:
+  - gpt-oss-20b
+# vllm serves pc_vllm_model. llama_server serves every GGUF model listed above,
+# such as gpt-oss-20b-MXFP4.
+pc_engine: vllm
+pc_vllm_model: gpt-oss-20b
+pc_vllm_options: [--enable-auto-tool-choice, --tool-call-parser, openai, --reasoning-parser, openai_gptoss]
+pc_server_url: https://kuns-pc.tail86100a.ts.net
+
+# Where the shared download role keeps and finds things on this machine.
+pc_root: "{{ lookup('env', 'HOME') }}/.local/share/ai-homelab"
+model_dir: "{{ pc_root }}/models"
+model_job_dir: "{{ pc_root }}/model-jobs"
+model_hf_cli: "{{ lookup('env', 'HOME') }}/.local/bin/hf"
+model_hf_install: ["{{ lookup('env', 'HOME') }}/.local/bin/uv", tool, install, huggingface_hub==2.9.0]
+# Ubuntu's disk is a file on C:, so the real free space is there.
+model_space_path: /mnt/c

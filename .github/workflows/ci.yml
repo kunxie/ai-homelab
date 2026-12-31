@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test every role and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -54,7 +54,7 @@ jobs:
         run: |
           ./scripts/bootstrap.sh
           ./scripts/bootstrap.sh | tee "$RUNNER_TEMP/second-run.log"
-          grep -Eq 'localhost .*changed=0[[:space:]]' "$RUNNER_TEMP/second-run.log"
+          grep -Eq 'macmini .*changed=0[[:space:]]' "$RUNNER_TEMP/second-run.log"
         shell: bash
       - name: Query every dashboard panel through the real Grafana
         run: python3 -B tests/monitoring_live.py
@@ -64,9 +64,48 @@ jobs:
         if: failure() && steps.bootstrap.outcome != 'skipped'
         run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log
 
+  affected:
+    # Compare with the last commit deployed to each machine, so a failed deployment is
+    # retried by the next merge.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      macmini: ${{ steps.compare.outputs.macmini }}
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the machines this commit affects
+        id: compare
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # The newest run on main whose deploy job succeeded. None means deploy.
+          last=''
+          runs=$(gh run list --workflow ci.yml --branch main --event push --limit 50 \
+            --json databaseId,headSha --jq '.[] | "\(.databaseId) \(.headSha)"')
+          while read -r id sha; do
+            [[ -n $id && $id != "$GITHUB_RUN_ID" ]] || continue
+            result=$(gh run view "$id" --json jobs --jq '.jobs[] | select(.name == "deploy") | .conclusion')
+            if [[ $result == success ]]; then last=$sha; break; fi
+          done <<< "$runs"
+          macmini=$(python3 -B scripts/affected.py macmini "$last" "$GITHUB_SHA")
+          echo "Mac mini: last deployed ${last:-never}, affected: $macmini" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "macmini=$macmini" >> "$GITHUB_OUTPUT"
+
   deploy:
-    needs: [simulated, bootstrap]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.MINI_CD_ENABLED == 'true'
+    needs: [simulated, bootstrap, affected]
+    if: needs.affected.outputs.macmini == 'true' && vars.MINI_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     concurrency:

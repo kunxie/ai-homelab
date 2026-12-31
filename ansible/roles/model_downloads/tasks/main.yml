@@ -2,20 +2,29 @@
 - name: Validate the pinned model catalog
   ansible.builtin.assert:
     that:
-      - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.gguf$')
+      - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.(gguf|safetensors|json|jinja)$')
       - item.folder | default('') is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$')
       - item.repo is match('^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$')
       - item.revision is match('^[a-f0-9]{40}$')
       - item.sha256 is match('^[a-f0-9]{64}$')
       - item.size is integer and item.size > 0
-      - model_catalog | map(attribute='filename') | unique | length == model_catalog | length
+      # Downloads are tracked by checksum.
+      - model_catalog | map(attribute='sha256') | unique | length == model_catalog | length
   loop: "{{ model_catalog }}"
   loop_control:
     label: "{{ item.filename }}"
 
+- name: Require this machine's models to be in the catalog
+  ansible.builtin.assert:
+    that: model_unknown | length == 0
+    fail_msg: "Not in the model catalog: {{ model_unknown | join(', ') }}."
+    success_msg: "This machine uses {{ model_names | join(', ') or 'no models' }}."
+  vars:
+    model_unknown: "{{ model_names | difference(model_catalog | map(attribute='folder')) }}"
+
 - name: Install the Hugging Face CLI if missing
-  ansible.builtin.command: brew install --formula hf
-  args:
+  ansible.builtin.command:
+    argv: "{{ model_hf_install }}"
     creates: "{{ model_hf_cli }}"
 
 - name: Check the installed Hugging Face CLI
@@ -62,12 +71,12 @@
 
 - name: Reconcile models and queue missing downloads
   ansible.builtin.include_tasks: model.yml
-  loop: "{{ model_catalog }}"
+  loop: "{{ model_catalog | selectattr('folder', 'in', model_names) }}"
   loop_control:
     loop_var: model
     label: "{{ model.filename }}"
   vars:
-    # llama.cpp serves each folder as one model and names it after the folder.
+    # Each folder is one model, named after the folder.
     destination_dir: "{{ model_dir }}/{{ model.folder }}"
     destination: "{{ destination_dir }}/{{ model.filename }}"
     staging: "{{ model_dir }}/.hf-staging/{{ model.sha256 }}"

@@ -1,24 +1,5 @@
 ---
-- name: Prepare the local inference host
-  hosts: localhost
-  gather_facts: false
-  become: false
-  roles:
-    - bootstrap
-    - role: llama_runtime
-      when: llama_runtime_enabled | default(false) | bool
-    - role: monitoring
-      when: monitoring_enabled | default(false) | bool
-    # Only the restricted deployment receiver stages a versioned release here.
-    # Bootstrap, PR checks and local checkouts must not download weights.
-    - role: model_downloads
-      when:
-        - not ansible_check_mode
-        - playbook_dir | dirname | dirname == lookup('env', 'HOME') ~ '/Library/Application Support/macmini-ai-server/releases'
-        - playbook_dir | dirname | basename is match('^[a-f0-9]{64}$')
-        - model_downloads_enabled | default(false) | bool
-    # Last, so it serves models that the previous role just published.
-    - role: model_server
-      when:
-        - not ansible_check_mode
-        - model_server_enabled | default(false) | bool
+# The deployment command installed on the Mini runs this path and
+# inventory/localhost.yml. Keep both until that command is replaced.
+- name: Run the Mac mini playbook
+  ansible.builtin.import_playbook: macmini.yml

@@ -1,0 +1,3 @@
+---
+pc_server_image: "{{ pc_vllm_image if pc_engine == 'vllm' else pc_llama_image }}"
+pc_compose: [docker, compose, --file, "{{ pc_server_config }}/compose.yaml"]
