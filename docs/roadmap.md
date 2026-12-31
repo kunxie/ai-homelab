@@ -21,6 +21,7 @@
 
 ## 4. Operations
 
+- [ ] Chart CPU, memory, disk and network use of the Mini in Grafana.
 - [ ] Chart time to first token, tokens per second, errors and memory use.
 - [ ] Record deployment duration and recovery time during a failed rollout.
 - [ ] Document shutdown, credential rotation and recovery on a fresh Mini.

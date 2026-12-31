@@ -29,12 +29,19 @@ jobs:
         run: ./tests/deploy.sh
       - name: Test HF downloads, checksum rejection and reuse with a tiny GGUF
         run: python3 -B tests/models.py --real-hf
+      - name: Test the monitoring role with simulated services
+        run: python3 -B tests/monitoring.py
       - name: Bootstrap the disposable runner with real Homebrew
         run: |
           ./scripts/bootstrap.sh
           ./scripts/bootstrap.sh | tee "$RUNNER_TEMP/second-run.log"
           grep -Eq 'localhost .*changed=0[[:space:]]' "$RUNNER_TEMP/second-run.log"
         shell: bash
+      - name: Query every dashboard panel through the real Grafana
+        run: python3 -B tests/monitoring_live.py
+      - name: Show monitoring logs after a failure
+        if: failure()
+        run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log
 
   deploy:
     needs: bootstrap

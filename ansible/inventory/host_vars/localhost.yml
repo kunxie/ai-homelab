@@ -1,3 +1,4 @@
 ---
 llama_runtime_enabled: true
 model_downloads_enabled: true
+monitoring_enabled: true

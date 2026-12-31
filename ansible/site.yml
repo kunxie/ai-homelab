@@ -7,6 +7,8 @@
     - bootstrap
     - role: llama_runtime
       when: llama_runtime_enabled | default(false) | bool
+    - role: monitoring
+      when: monitoring_enabled | default(false) | bool
     # Only the restricted deployment receiver stages a versioned release here.
     # Bootstrap, PR checks and local checkouts must not download weights.
     - role: model_downloads

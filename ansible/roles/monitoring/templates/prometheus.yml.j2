@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 15s
+storage:
+  tsdb:
+    retention:
+      time: {{ monitoring_retention_time }}
+      size: {{ monitoring_retention_size }}
+scrape_configs:
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:{{ monitoring_node_exporter_port }}"]

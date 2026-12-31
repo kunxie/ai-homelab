@@ -1,0 +1,89 @@
+---
+- name: Read the login user's numeric ID
+  ansible.builtin.command: id -u
+  register: monitoring_uid
+  changed_when: false
+
+- name: Look for the user's desktop session
+  ansible.builtin.command: "launchctl print gui/{{ monitoring_uid.stdout }}"
+  register: monitoring_session
+  changed_when: false
+  failed_when: false
+
+- name: Require a desktop session for LaunchAgents
+  ansible.builtin.assert:
+    that: monitoring_session.rc == 0
+    fail_msg: Log in to the Mac desktop as this user, then deploy again. LaunchAgents need that session.
+
+- name: Create private monitoring directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ monitoring_config }}"
+    - "{{ monitoring_config }}/provisioning"
+    - "{{ monitoring_config }}/provisioning/datasources"
+    - "{{ monitoring_config }}/provisioning/dashboards"
+    - "{{ monitoring_config }}/dashboards"
+    - "{{ monitoring_data }}"
+    - "{{ monitoring_data }}/prometheus"
+    - "{{ monitoring_data }}/grafana"
+
+- name: Ensure the LaunchAgents directory exists
+  ansible.builtin.file:
+    path: "{{ monitoring_agents_dir }}"
+    state: directory
+
+- name: Reconcile each service
+  ansible.builtin.include_tasks: service.yml
+  loop:
+    - name: node_exporter
+      command:
+        - "{{ monitoring_prefix.stdout }}/opt/node_exporter/bin/node_exporter"
+        - "--web.listen-address=127.0.0.1:{{ monitoring_node_exporter_port }}"
+        - --log.level=warn
+      configs: []
+      health: "http://127.0.0.1:{{ monitoring_node_exporter_port }}/metrics"
+    - name: prometheus
+      command:
+        - "{{ monitoring_prefix.stdout }}/opt/prometheus/bin/prometheus"
+        - "--config.file={{ monitoring_config }}/prometheus.yml"
+        - "--storage.tsdb.path={{ monitoring_data }}/prometheus"
+        - "--web.listen-address=127.0.0.1:{{ monitoring_prometheus_port }}"
+        # The default lets any website open on this Mac read the metrics.
+        - "--web.cors.origin=http://127\\.0\\.0\\.1:{{ monitoring_prometheus_port }}"
+        - --log.level=warn
+      configs:
+        - prometheus.yml
+      health: "http://127.0.0.1:{{ monitoring_prometheus_port }}/-/ready"
+    - name: grafana
+      command:
+        - "{{ monitoring_prefix.stdout }}/opt/grafana/bin/grafana"
+        - server
+        - --config
+        - "{{ monitoring_config }}/grafana.ini"
+        - --homepath
+        - "{{ monitoring_prefix.stdout }}/opt/grafana/share/grafana"
+      configs:
+        - grafana.ini
+        - provisioning/datasources/prometheus.yml
+        - provisioning/dashboards/files.yml
+        - dashboards/mac-mini.json
+      health: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/health"
+  loop_control:
+    loop_var: service
+    label: "{{ service.name }}"
+  vars:
+    service_label: "com.macmini-ai-server.{{ service.name }}"
+    service_plist: "{{ monitoring_agents_dir }}/com.macmini-ai-server.{{ service.name }}.plist"
+    service_domain: "gui/{{ monitoring_uid.stdout }}"
+
+- name: Wait until Prometheus is collecting host metrics
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ monitoring_prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22node%22%7D"
+    return_content: true
+  register: monitoring_target
+  until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == ['1']
+  retries: "{{ monitoring_health_retries }}"
+  delay: 1

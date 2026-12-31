@@ -1,0 +1,11 @@
+---
+monitoring_root: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server"
+monitoring_config: "{{ monitoring_root }}/config/monitoring"
+monitoring_data: "{{ monitoring_root }}/monitoring"
+monitoring_agents_dir: "{{ lookup('env', 'HOME') }}/Library/LaunchAgents"
+monitoring_node_exporter_port: 9100
+monitoring_prometheus_port: 9090
+monitoring_grafana_port: 3000
+monitoring_retention_time: 30d
+monitoring_retention_size: 5GB
+monitoring_health_retries: 60
