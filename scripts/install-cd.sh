@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-repo=kunxie/macmini-ai-server
+repo=kunxie/ai-homelab
 host=${1:?Usage: scripts/install-cd.sh SSH_ALIAS}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

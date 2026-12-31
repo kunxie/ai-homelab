@@ -1,7 +1,6 @@
-# Mac mini AI server
+# AI homelab
 
-Provision an Apple Silicon Mac mini for local inference. The first target
-is an M5 Pro. GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
+Provision home machines for local AI inference. The first is an M5 Pro Mac mini. GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
 and llama.cpp runtime, and serves the models over Tailscale.
 
 ## Start with Homebrew
@@ -14,7 +13,7 @@ SHA-256 repository on a new Mini, run the following once.
 brew install git gh
 gh auth login --hostname github.com --git-protocol https --web
 gh auth setup-git
-git clone https://github.com/kunxie/macmini-ai-server.git
+git clone https://github.com/kunxie/ai-homelab.git macmini-ai-server
 cd macmini-ai-server
 ```
 
@@ -36,6 +35,9 @@ for [monitoring](docs/monitoring.md) and the [model API](docs/model-server.md), 
 Run bootstrap again. Expect `changed=0` in the play recap and
 `Host bootstrap verified.` at the end. If interrupted, fix the reported
 failure and rerun. To inspect hardware alone, use `./scripts/inventory.sh`.
+
+This repository was named `macmini-ai-server` until 2026-12-31. The Mini keeps that
+name for its checkout, services and files, so models and metrics stay in place.
 
 Runtime files live under `~/Library/Application Support/macmini-ai-server/`.
 Keep credentials outside Git and machine-specific notes in ignored `local/`.

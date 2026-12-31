@@ -2,7 +2,7 @@
 # Run in the Mini's checkout, never on a developer checkout.
 set -euo pipefail
 umask 077
-repo=kunxie/macmini-ai-server
+repo=kunxie/ai-homelab
 url="git@github.com:$repo.git"
 key="$HOME/.ssh/macmini-ai-server-deploy"
 hosts="$key.known_hosts"
