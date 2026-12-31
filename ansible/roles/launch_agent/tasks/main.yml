@@ -1,15 +1,10 @@
 ---
-- name: Write configuration files
-  ansible.builtin.template:
-    src: "{{ item }}.j2"
-    dest: "{{ monitoring_config }}/{{ item }}"
-    mode: "0600"
-  loop: "{{ service.configs }}"
-
+# Run one background service for the login user. The caller includes session.yml
+# first and then sets `service`.
 # The LaunchAgent records a digest of these files, so any change restarts the service.
 - name: Calculate configuration checksums
   ansible.builtin.stat:
-    path: "{{ monitoring_config }}/{{ item }}"
+    path: "{{ item }}"
     checksum_algorithm: sha256
   loop: "{{ service.configs }}"
   register: service_configs
@@ -62,5 +57,5 @@
     return_content: true
   register: service_health
   until: service_health.status == 200 and service.health_text | default('') in service_health.content
-  retries: "{{ monitoring_health_retries }}"
+  retries: "{{ launch_agent_health_retries }}"
   delay: 1

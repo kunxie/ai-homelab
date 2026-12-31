@@ -1,0 +1,12 @@
+---
+model_server_root: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server"
+model_server_models_dir: "{{ model_server_root }}/models"
+model_server_cache_dir: "{{ model_server_root }}/llama-cache"
+model_server_port: 9931
+# The address people open. Browsers on any other site are refused.
+model_server_url: "http://localhost:{{ model_server_port }}"
+model_server_context_tokens: 16384
+model_server_idle_seconds: 900
+model_server_prompt_cache_mib: 2048
+model_server_tailscale_enabled: false
+model_server_tailscale_port: 443

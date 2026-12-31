@@ -2,7 +2,7 @@
 
 Provision an Apple Silicon Mac mini for local inference. The first target
 is an M5 Pro. GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
-and llama.cpp runtime. Model serving is a separate step.
+and llama.cpp runtime, and serves the models over Tailscale.
 
 ## Start with Homebrew
 
@@ -31,7 +31,7 @@ it runs Ansible in check mode. Bootstrap reports the hardware, installs
 missing Git, GitHub CLI and Ansible Homebrew formulas, applies the local
 playbook and runs verification. It needs no sudo. It leaves existing
 models, network access and sleep settings alone. It adds LaunchAgents
-for [monitoring](docs/monitoring.md), so log in to the desktop first.
+for [monitoring](docs/monitoring.md) and the [model API](docs/model-server.md), so log in to the desktop first.
 
 Run bootstrap again. Expect `changed=0` in the play recap and
 `Host bootstrap verified.` at the end. If interrupted, fix the reported
@@ -50,7 +50,7 @@ run the same isolated checks locally.
 
 ```sh
 shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-python3 -B tests/parallel.py monitoring.py models.py smoke.sh deploy.sh
+python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
@@ -73,8 +73,12 @@ the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp).
 Ansible installs it when missing, preserves existing versions and logs
 `llama-server --version` during verification. Changing
 `llama_runtime_enabled` to false stops managing the package and leaves
-the installed binary in place. This role does not download models, start
-a background server or open a network port.
+the installed binary in place.
+
+## Model API and chat page
+
+`llama-server` offers a chat page and an OpenAI-compatible API for every model.
+Tailscale shares it inside the tailnet. See the [guide](docs/model-server.md).
 
 ## Monitoring
 

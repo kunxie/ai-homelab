@@ -1,0 +1,94 @@
+---
+- name: Locate the Homebrew prefix
+  ansible.builtin.command: brew --prefix
+  register: model_server_prefix
+  changed_when: false
+
+- name: Prepare to run LaunchAgents
+  ansible.builtin.include_role:
+    name: launch_agent
+    tasks_from: session.yml
+
+- name: Create private model server directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ model_server_models_dir }}"
+    - "{{ model_server_cache_dir }}"
+
+- name: Run llama-server as a router for every model
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    service:
+      name: llama_server
+      command:
+        # Visitors could otherwise start downloads through the router. Ansible
+        # manages the models, so point it at an unreachable download address
+        # and an empty download cache.
+        - /usr/bin/env
+        - "HF_ENDPOINT=http://127.0.0.1:1/"
+        - "LLAMA_CACHE={{ model_server_cache_dir }}"
+        - "{{ model_server_prefix.stdout }}/opt/llama.cpp/bin/llama-server"
+        - --host
+        - 127.0.0.1
+        - --port
+        - "{{ model_server_port }}"
+        - --models-dir
+        - "{{ model_server_models_dir }}"
+        # The larger models do not fit in memory together.
+        - --models-max
+        - "1"
+        - --ctx-size
+        - "{{ model_server_context_tokens }}"
+        # One request at a time, so each can use the whole context.
+        - --parallel
+        - "1"
+        - --cache-ram
+        - "{{ model_server_prompt_cache_mib }}"
+        - --sleep-idle-seconds
+        - "{{ model_server_idle_seconds }}"
+        # The default lets any website call this server.
+        - --cors-origins
+        - "{{ model_server_url }}"
+      configs: []
+      health: "http://127.0.0.1:{{ model_server_port }}/health"
+
+# An mmproj file belongs to another model and cannot be served alone.
+- name: Find the models that are ready
+  ansible.builtin.find:
+    paths: "{{ model_server_models_dir }}"
+    patterns: "*.gguf"
+    excludes: "mmproj*"
+    recurse: true
+    depth: 2
+  register: model_server_files
+
+# The router lists models at startup, so ask it to look again after each deployment.
+- name: List the models through the public address
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ model_server_port }}/models?reload=1"
+    headers:
+      Host: "{{ model_server_url | urlsplit('netloc') }}"
+      Origin: "{{ model_server_url }}"
+  register: model_server_list
+
+- name: Require every ready model to be served
+  ansible.builtin.assert:
+    that: model_server_missing | length == 0
+    fail_msg: "llama-server does not list {{ model_server_missing | join(', ') }}."
+    success_msg: "Serving {{ model_server_ready | join(', ') or 'no models yet' }}."
+  vars:
+    model_server_ready: "{{ model_server_files.files | map(attribute='path') | map('dirname') | map('basename') | unique | sort }}"
+    model_server_missing: "{{ model_server_ready | difference(model_server_list.json.data | map(attribute='id')) }}"
+
+- name: Share the API and chat page over Tailscale
+  ansible.builtin.include_role:
+    name: tailscale_share
+  vars:
+    share_name: the model API
+    share_target: "http://127.0.0.1:{{ model_server_port }}"
+    share_port: "{{ model_server_tailscale_port }}"
+    share_enabled: "{{ model_server_tailscale_enabled }}"

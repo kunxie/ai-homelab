@@ -1,0 +1,21 @@
+---
+- name: Read the login user's numeric ID
+  ansible.builtin.command: id -u
+  register: launch_agent_uid
+  changed_when: false
+
+- name: Look for the user's desktop session
+  ansible.builtin.command: "launchctl print gui/{{ launch_agent_uid.stdout }}"
+  register: launch_agent_session
+  changed_when: false
+  failed_when: false
+
+- name: Require a desktop session for LaunchAgents
+  ansible.builtin.assert:
+    that: launch_agent_session.rc == 0
+    fail_msg: Log in to the Mac desktop as this user, then deploy again. LaunchAgents need that session.
+
+- name: Ensure the LaunchAgents directory exists
+  ansible.builtin.file:
+    path: "{{ launch_agent_dir }}"
+    state: directory

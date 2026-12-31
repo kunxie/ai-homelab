@@ -1,84 +1,15 @@
-"""Run the monitoring role in an isolated HOME with simulated Homebrew, launchd and services."""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import json
+"""Run the monitoring role on a simulated Mac."""
 import os
 from pathlib import Path
 import plistlib
 import subprocess
 import tempfile
-import threading
 import unittest
 
-ANSIBLE = Path(__file__).resolve().parents[1] / "ansible"
+from simulated_mac import ANSIBLE, SimulatedMac
+
 SCRIPT = ANSIBLE / "roles/monitoring/files/disk-usage.sh"
 SERVICES = ["node_exporter", "disk_usage", "mactop", "prometheus", "grafana"]
-SYSCTL = """#!/bin/bash
-[[ "$*" == '-n kern.hv_vmm_present' ]] || exec /usr/sbin/sysctl "$@"
-if [[ -e $HOME/virtual ]]; then echo 1; else echo 0; fi
-"""
-BREW = """#!/bin/bash
-set -eu
-case "$1" in
-  --prefix) echo "$HOME/brew" ;;
-  list) cat "$HOME/packages" ;;
-  install) shift 2; echo "$*" >> "$HOME/installs"; printf '%s\\n' "$@" >> "$HOME/packages"
-    mkdir -p "$HOME/brew/opt/grafana/bin"; cp "$HOME/bin/grafana" "$HOME/brew/opt/grafana/bin/" ;;
-  *) exit 2 ;;
-esac
-"""
-GRAFANA = """#!/bin/bash
-set -eu
-[[ "$1 $2 $4 $6 $7 $8" == 'cli --homepath --pluginsDir plugins install prometheus' ]]
-echo "$9" >> "$HOME/plugins"
-mkdir -p "$5/prometheus"
-echo "{\\"info\\": {\\"version\\": \\"$9\\"}}" > "$5/prometheus/plugin.json"
-"""
-LAUNCHCTL = """#!/bin/bash
-set -eu
-mkdir -p "$HOME/loaded"
-case "$1" in
-  print)
-    if [[ $2 == gui/*/* ]]; then [[ -e $HOME/loaded/${2##*/} ]]; else [[ ! -e $HOME/no-desktop ]]; fi ;;
-  bootstrap)
-    if [[ -e $HOME/fail-start ]]; then exit 5; fi
-    label=$(basename "$3" .plist)
-    [[ -f $3 && ! -e $HOME/loaded/$label ]]
-    touch "$HOME/loaded/$label"; echo "start ${label##*.}" >> "$HOME/launchd" ;;
-  bootout) rm "$HOME/loaded/${2##*/}"; echo "stop ${2##*.}" >> "$HOME/launchd" ;;
-  *) exit 2 ;;
-esac
-"""
-
-# Stores the same JSON shape that `tailscale serve status --json` prints.
-TAILSCALE = """#!/bin/bash
-set -eu
-[[ $1 == serve ]]
-state="$HOME/shares.json"
-case "$2 $3" in
-  'status --json') if [[ -e $state ]]; then cat "$state"; else echo '{}'; fi ;;
-  '--bg --https=443')
-    echo share >> "$HOME/tailscale"
-    printf '{"TCP":{"443":{"HTTPS":true}},"Web":{"mini.example.ts.net:443":{"Handlers":{"/":{"Proxy":"%s"}}}}}' "$4" > "$state" ;;
-  '--https=443 off') echo unshare >> "$HOME/tailscale"; rm "$state" ;;
-  *) exit 2 ;;
-esac
-"""
-
-
-class Healthy(BaseHTTPRequestHandler):
-    target = "2"
-    metrics = "macmini_disk_usage_bytes"
-
-    def do_GET(self):
-        body = json.dumps({"metrics": self.metrics, "data": {"result": [{"value": [0, self.target]}]}}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, *args):
-        pass
 
 
 class DiskUsageScript(unittest.TestCase):
@@ -123,55 +54,8 @@ class DiskUsageScript(unittest.TestCase):
         self.assertEqual(self.output.read_text(), "last result")
 
 
-class MonitoringRole(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.home = Path(tmp.name).resolve()
-        self.root = self.home / "Library/Application Support/macmini-ai-server"
-        self.agents = self.home / "Library/LaunchAgents"
-        (self.home / "bin").mkdir()
-        (self.home / "packages").write_text("git\n")
-        for name, script in (("brew", BREW), ("sysctl", SYSCTL), ("launchctl", LAUNCHCTL),
-                             ("tailscale", TAILSCALE), ("grafana", GRAFANA)):
-            path = self.home / "bin" / name
-            path.write_text(script)
-            path.chmod(0o700)
-        self.handler = type("Handler", (Healthy,), {})
-        server = ThreadingHTTPServer(("127.0.0.1", 0), self.handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        self.port = server.server_port
-
-    def apply(self, *flags, expect_success=True, playbook="site.yml", **extra):
-        settings = dict(llama_runtime_enabled=False, monitoring_health_retries=2,
-                        monitoring_node_exporter_port=self.port,
-                        monitoring_mactop_port=self.port,
-                        monitoring_prometheus_port=self.port,
-                        monitoring_grafana_port=self.port,
-                        monitoring_tailscale_cli=str(self.home / "bin/tailscale")) | extra
-        result = subprocess.run(
-            ["ansible-playbook", "-i", "inventory/localhost.yml", playbook,
-             "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
-            env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
-                     ANSIBLE_NOCOLOR="1", PATH=f"{self.home}/bin:{os.environ['PATH']}"),
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        self.assertEqual(result.returncode == 0, expect_success, result.stdout)
-        return result.stdout
-
-    def apply_sharing(self, **options):
-        """Run only the sharing tasks, which is much faster than the whole role."""
-        playbook = self.home / "sharing.yml"
-        playbook.write_text(json.dumps([{"hosts": "localhost", "gather_facts": False, "tasks": [
-            {"include_role": {"name": str(ANSIBLE / "roles/monitoring"), "tasks_from": "tailscale.yml"}}]}]))
-        return self.apply(playbook=str(playbook), **options)
-
-    def launchd_actions(self):
-        log = self.home / "launchd"
-        actions = log.read_text().splitlines() if log.exists() else []
-        log.unlink(missing_ok=True)
-        return actions
+class MonitoringRole(SimulatedMac):
+    settings = dict(model_server_enabled=False)
 
     def test_preview_changes_nothing(self):
         self.assertIn("Would install node_exporter, mactop, prometheus, grafana", self.apply("--check"))
@@ -198,7 +82,7 @@ class MonitoringRole(unittest.TestCase):
             if name == "mactop":
                 self.assertEqual(agent["ProgramArguments"][-2:], ["--prometheus", f"127.0.0.1:{self.port}"])
                 self.assertEqual(agent["StandardOutPath"], "/dev/null")
-        self.assertEqual(self.tailscale_actions(), ["share"])
+        self.assertEqual(self.tailscale_actions(), ["share 8443"])
         config = self.root / "config/monitoring"
         self.assertIn("http_addr = 127.0.0.1\n", (config / "grafana.ini").read_text())
         self.assertEqual((config / "dashboards/mactop.json").read_bytes(),
@@ -246,44 +130,6 @@ class MonitoringRole(unittest.TestCase):
     def test_missing_disk_usage_fails_the_deployment(self):
         self.handler.metrics = ""
         self.assertIn("Wait until the service is healthy", self.apply(expect_success=False))
-
-    def tailscale_actions(self):
-        log = self.home / "tailscale"
-        return log.read_text().splitlines() if log.exists() else []
-
-    def test_grafana_is_shared_once_and_can_be_unshared(self):
-        self.apply_sharing()
-        self.assertIn(f'"Proxy":"http://127.0.0.1:{self.port}"', (self.home / "shares.json").read_text())
-        self.assertIn("changed=0 ", self.apply_sharing())
-        self.assertEqual(self.tailscale_actions(), ["share"])
-        self.apply_sharing(monitoring_tailscale_enabled=False)
-        self.assertEqual(self.tailscale_actions(), ["share", "unshare"])
-
-    def assert_share_is_left_alone(self, **share):
-        share = {"TCP": {"443": {"HTTPS": True}}} | share
-        (self.home / "shares.json").write_text(json.dumps(share))
-        self.assertIn("already used by another service or is public", self.apply_sharing(expect_success=False))
-        self.assertEqual(json.loads((self.home / "shares.json").read_text()), share)
-        self.assertEqual(self.tailscale_actions(), [])
-
-    def test_another_shared_proxy_is_not_replaced(self):
-        self.assert_share_is_left_alone(
-            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:1"}}}})
-
-    def test_shared_files_are_not_replaced(self):
-        self.assert_share_is_left_alone(
-            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Path": "/tmp"}}}})
-
-    def test_shared_tcp_port_is_not_replaced(self):
-        self.assert_share_is_left_alone(TCP={"443": {"TCPForward": "127.0.0.1:1"}})
-
-    def test_public_share_is_rejected(self):
-        self.assert_share_is_left_alone(
-            Web={"mini.example.ts.net:443": {"Handlers": {"/": {"Proxy": f"http://127.0.0.1:{self.port}"}}}},
-            AllowFunnel={"mini.example.ts.net:443": True})
-
-    def test_missing_tailscale_keeps_grafana_local(self):
-        self.assertIn("available only on this Mac", self.apply_sharing(monitoring_tailscale_cli="/nonexistent"))
 
 
 if __name__ == "__main__":

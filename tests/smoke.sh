@@ -4,11 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-# Monitoring starts real services. tests/monitoring.py covers it instead.
+# These roles start real services and have their own tests.
 mkdir "$tmp/repo"
 cp -R ansible scripts "$tmp/repo/"
 cd "$tmp/repo"
-sed -i '' 's/^monitoring_enabled: true$/monitoring_enabled: false/' ansible/inventory/host_vars/localhost.yml
+sed -i '' -E 's/^(monitoring|model_server)_enabled: true$/\1_enabled: false/' ansible/inventory/host_vars/localhost.yml
 export HOME="$tmp/home" ANSIBLE_HOME="$tmp/ansible" PATH="$tmp/bin:$PATH"
 export ANSIBLE_NOCOLOR=1
 mkdir -p "$HOME/Library/Application Support" "$tmp/bin"

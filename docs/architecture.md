@@ -52,11 +52,13 @@ loopback only. Tailscale Serve shares Grafana inside the tailnet.
 Configuration lives in `config/monitoring/` and history in
 `monitoring/`. See the [guide](monitoring.md).
 
-## Planned serving path
+## Model serving
 
-Run llama-server natively for Metal acceleration. Bind inference to loopback.
-Use Caddy and Tailscale to restrict remote access to approved clients.
-Verify both allowed and denied requests before enabling routine use.
-Add request latency, throughput and failures to the existing Prometheus
+llama-server runs natively for Metal acceleration, as a LaunchAgent that listens
+on loopback only. Its router mode serves each folder in `models/` as one model.
+Tailscale Serve shares it on port 443 and Grafana on 8443, so tailnet access
+rules decide who can connect. See the [guide](model-server.md).
+
+Next, add request latency, throughput and failures to the existing Prometheus
 and Grafana.
 Exclude prompts, responses and credentials from logs and metric labels.

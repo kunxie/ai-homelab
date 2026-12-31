@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test every role and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py models.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -52,7 +52,14 @@ jobs:
         shell: bash
       - name: Query every dashboard panel through the real Grafana
         run: python3 -B tests/monitoring_live.py
-      - name: Show monitoring logs after a failure
+      - name: Chat with a tiny model through the real llama-server
+        run: |
+          folder="$HOME/Library/Application Support/macmini-ai-server/models/stories260K"
+          mkdir "$folder"
+          curl -fsSL --retry 3 -o "$folder/stories260K.gguf" \
+            https://huggingface.co/ggml-org/tiny-llamas/resolve/99dd1a73db5a37100bd4ae633f4cfce6560e1567/stories260K.gguf
+          python3 -B tests/model_server_live.py
+      - name: Show service logs after a failure
         if: failure() && steps.bootstrap.outcome != 'skipped'
         run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log
 
