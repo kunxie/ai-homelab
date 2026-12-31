@@ -60,6 +60,7 @@ printf GGUF > "$7/$3"
         part = self.models / (self.model["filename"] + ".part")
         part.write_bytes(b"legacy")
         self.apply()
+        self.assertEqual(self.models.stat().st_mode & 0o777, 0o700)
         self.assertFalse(part.exists())
         job_file = self.home / "Library/Application Support/macmini-ai-server/model-jobs" / f"{self.model['sha256']}.json"
         self.assertTrue(json.loads(job_file.read_text())["jid"])
