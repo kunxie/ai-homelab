@@ -35,6 +35,7 @@ set -eu
 if [[ "$2" == --help ]]; then exit 0; fi
 [[ "$4" == --revision && "$6" == --local-dir ]]
 mkdir -p "$7"
+sleep 0.2
 printf GGUF > "$7/$3"
 """)
         self.cli.chmod(0o700)
@@ -53,16 +54,27 @@ printf GGUF > "$7/$3"
         self.assertEqual(result.returncode == 0, expect_success, result.stdout)
         return result.stdout
 
+    def wait_for_download(self, expect_success=True, **extra):
+        import time
+        for _ in range(50):
+            output = self.apply(expect_success, **extra)
+            dest = self.models / self.model["filename"]
+            if dest.exists() or "Require matching size" in output:
+                return output
+            time.sleep(0.1)
+        self.fail("background hf download did not finish")
+
     def test_download_and_reuse(self):
         if REAL:
             self.model = FIXTURE.copy()
             self.cli = Path(shutil.which("hf"))
         part = self.models / (self.model["filename"] + ".part")
         part.write_bytes(b"legacy")
-        self.assertIn("downloaded", self.apply())
+        self.assertIn("queued with hf download", self.apply())
+        self.assertIn("downloaded", self.wait_for_download())
         data = (self.models / self.model["filename"]).read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), self.model["sha256"])
-        self.assertEqual(part.read_bytes(), b"legacy")
+        self.assertFalse(part.exists())
         second = self.apply()
         self.assertIn("reused", second)
         self.assertIn("changed=0 ", second)
@@ -71,7 +83,8 @@ printf GGUF > "$7/$3"
         dest = self.models / self.model["filename"]
         dest.write_bytes(b"previous")
         self.model["sha256"] = "0" * 64
-        self.assertIn("Require matching size", self.apply(False))
+        self.assertIn("queued with hf download", self.apply())
+        self.assertIn("Require matching size", self.wait_for_download(False))
         self.assertEqual(dest.read_bytes(), b"previous")
 
     def test_disk_reserve(self):

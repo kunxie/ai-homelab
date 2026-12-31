@@ -80,16 +80,15 @@ The [catalog](ansible/roles/model_downloads/files/catalog.json) pins five
 text GGUFs by repository revision, size and SHA-256. They total 40.40 GB.
 Only versioned releases manage production weights. Ansible installs
 [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli)
-through Homebrew and checks the local SHA-256 before each transfer. It
-waits up to an hour for old download workers, preserves legacy partial
-files, and uses a separate staging directory for HF. Interrupted legacy
-partials cannot be resumed by HF and may consume additional disk space.
+through Homebrew, stops the old synchronous downloader, and removes its
+`.part` files. Downloads use a separate staging directory for HF.
 
-Each missing or damaged model is fetched individually with `hf download`
-at its pinned commit. Ansible reserves 10 GiB of free space and checks
-size and SHA-256 before replacing a file. A successful deployment now
-requires all five files to verify. The deploy job allows four hours for
-large transfers. Rerun a failed job for the current main revision to retry.
+Each missing or damaged model is fetched with `hf download` at its pinned
+commit. Ansible reserves 10 GiB of free space, starts transfers in the
+background, and records job IDs so later deployments can check completion.
+Files are published only after size and SHA-256 verification. The deploy
+job can finish while model downloads continue. A later deployment checks
+their progress and retries failed jobs.
 Setting `model_downloads_enabled` to false preserves files and skips this role.
 
 Run `python3 -B tests/models.py` for offline tests. CI adds `--real-hf`

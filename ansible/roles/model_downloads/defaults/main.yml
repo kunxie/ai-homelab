@@ -3,3 +3,4 @@ model_catalog: "{{ lookup('ansible.builtin.file', role_path ~ '/files/catalog.js
 model_dir: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server/models"
 model_hf_cli: /opt/homebrew/bin/hf
 model_reserve_bytes: 10737418240
+model_job_dir: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server/model-jobs"
