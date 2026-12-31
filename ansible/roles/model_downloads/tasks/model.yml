@@ -27,6 +27,16 @@
     job_state: "{{ job_state_raw.content | b64decode | from_json }}"
   when: job_state_file.stat.exists
 
+# A reboot kills the download but leaves Ansible's job file marked unfinished.
+# The hf command line contains this model's staging path.
+# Check this before polling so a job finishing in between is seen as finished.
+- name: Check whether a download process is running for this model
+  ansible.builtin.command:
+    argv: [/usr/bin/pgrep, -f, "{{ staging | regex_escape }}"]
+  register: download_process
+  changed_when: false
+  failed_when: download_process.rc not in [0, 1]
+
 - name: Poll an existing asynchronous Hugging Face download
   ansible.builtin.async_status:
     jid: "{{ job_state.jid }}"
@@ -77,30 +87,40 @@
     - async_result.finished | default(false) | bool
     - async_result.rc | default(0) != 0
 
+# The existing checksum was read before publishing, so account for that here.
+- name: Decide whether this model still needs a download
+  ansible.builtin.set_fact:
+    model_published: "{{ job_succeeded }}"
+    download_running: "{{ job_unfinished and download_process.rc == 0 }}"
+    download_needed: >-
+      {{ existing.stat.checksum | default('') != model.sha256
+         and not job_succeeded
+         and not (job_unfinished and download_process.rc == 0) }}
+  vars:
+    job_finished: "{{ async_result.finished | default(false) | bool }}"
+    job_succeeded: "{{ job_finished and async_result.rc | default(1) == 0 }}"
+    job_unfinished: >-
+      {{ job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256
+         and not job_finished }}
+
 - name: Check available KiB before starting a download
   ansible.builtin.command:
     argv: [df, -Pk, "{{ model_dir }}"]
   register: disk
   changed_when: false
-  when:
-    - existing.stat.checksum | default('') != model.sha256
-    - not (job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256 and not (async_result.finished | default(false) | bool))
+  when: download_needed | bool
 
 - name: Reserve free space for macOS
   ansible.builtin.assert:
     that: (disk.stdout_lines[-1].split()[3] | int) * 1024 >= model.size + (model_reserve_bytes | int)
-  when:
-    - existing.stat.checksum | default('') != model.sha256
-    - not (job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256 and not (async_result.finished | default(false) | bool))
+  when: download_needed | bool
 
 - name: Create the private staging directory
   ansible.builtin.file:
     path: "{{ staging }}"
     state: directory
     mode: "0750"
-  when:
-    - existing.stat.checksum | default('') != model.sha256
-    - not (job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256 and not (async_result.finished | default(false) | bool))
+  when: download_needed | bool
 
 - name: Start the pinned Hugging Face download in the background
   ansible.builtin.command:
@@ -120,9 +140,7 @@
   async: 604800
   poll: 0
   register: started
-  when:
-    - existing.stat.checksum | default('') != model.sha256
-    - not (job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256 and not (async_result.finished | default(false) | bool))
+  when: download_needed | bool
 
 - name: Persist the async job ID for subsequent deployments
   ansible.builtin.copy:
@@ -137,5 +155,5 @@
   ansible.builtin.debug:
     msg: >-
       {{ model.filename }} is {{ 'already verified' if existing.stat.checksum | default('') == model.sha256 else
-      ('downloaded and verified' if async_result.finished | default(false) | bool and async_result.rc | default(1) == 0 else
-      ('download still running' if job_state_file.stat.exists and job_state.sha256 | default('') == model.sha256 and not (async_result.finished | default(false) | bool) else 'queued with hf download')) }}
+      ('downloaded and verified' if model_published | bool else
+      ('download still running' if download_running | bool else 'queued with hf download')) }}
