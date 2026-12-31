@@ -26,6 +26,9 @@ dashboard is `templates/dashboards/mac-mini.json.j2`. A deployment restarts
 only the services whose configuration changed. Prometheus keeps up to
 30 days or 5 GB of history, whichever is reached first.
 
+Grafana downloads nothing by itself. Ansible installs its Prometheus plugin at
+the version pinned in `monitoring_prometheus_plugin_version`.
+
 ## Operation
 
 The services need a desktop login. After a reboot they start once the user

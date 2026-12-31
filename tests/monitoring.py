@@ -16,9 +16,17 @@ set -eu
 case "$1" in
   --prefix) echo "$HOME/brew" ;;
   list) cat "$HOME/packages" ;;
-  install) shift 2; echo "$*" >> "$HOME/installs"; printf '%s\\n' "$@" >> "$HOME/packages" ;;
+  install) shift 2; echo "$*" >> "$HOME/installs"; printf '%s\\n' "$@" >> "$HOME/packages"
+    mkdir -p "$HOME/brew/opt/grafana/bin"; cp "$HOME/bin/grafana" "$HOME/brew/opt/grafana/bin/" ;;
   *) exit 2 ;;
 esac
+"""
+GRAFANA = """#!/bin/bash
+set -eu
+[[ "$1 $2 $4 $6 $7 $8" == 'cli --homepath --pluginsDir plugins install prometheus' ]]
+echo "$9" >> "$HOME/plugins"
+mkdir -p "$5/prometheus"
+echo "{\\"info\\": {\\"version\\": \\"$9\\"}}" > "$5/prometheus/plugin.json"
 """
 LAUNCHCTL = """#!/bin/bash
 set -eu
@@ -77,7 +85,7 @@ class MonitoringRole(unittest.TestCase):
         (self.home / "bin").mkdir()
         (self.home / "packages").write_text("git\n")
         for name, script in (("brew", BREW), ("launchctl", LAUNCHCTL),
-                             ("tailscale", TAILSCALE)):
+                             ("tailscale", TAILSCALE), ("grafana", GRAFANA)):
             path = self.home / "bin" / name
             path.write_text(script)
             path.chmod(0o700)
@@ -142,6 +150,14 @@ class MonitoringRole(unittest.TestCase):
         self.apply()
         self.assertEqual(self.launchd_actions(), ["start grafana"])
 
+    def test_plugin_is_installed_once_and_a_new_version_restarts_grafana(self):
+        self.apply(monitoring_prometheus_plugin_version="1.0.0")
+        self.apply(monitoring_prometheus_plugin_version="1.0.0")
+        self.launchd_actions()
+        self.apply(monitoring_prometheus_plugin_version="1.0.1")
+        self.assertEqual((self.home / "plugins").read_text(), "1.0.0\n1.0.1\n")
+        self.assertEqual(self.launchd_actions(), ["stop grafana", "start grafana"])
+
     def test_missing_desktop_session_is_reported(self):
         (self.home / "no-desktop").touch()
         self.assertIn("Log in to the Mac desktop", self.apply(expect_success=False))
@@ -149,7 +165,7 @@ class MonitoringRole(unittest.TestCase):
 
     def test_unreachable_host_metrics_fail_the_deployment(self):
         self.handler.target = "0"
-        self.assertIn("Wait until Prometheus is collecting", self.apply(expect_success=False))
+        self.assertIn("Wait until Grafana can read", self.apply(expect_success=False))
 
     def tailscale_actions(self):
         log = self.home / "tailscale"

@@ -29,11 +29,45 @@
     - "{{ monitoring_data }}"
     - "{{ monitoring_data }}/prometheus"
     - "{{ monitoring_data }}/grafana"
+    - "{{ monitoring_data }}/grafana/plugins"
 
 - name: Ensure the LaunchAgents directory exists
   ansible.builtin.file:
     path: "{{ monitoring_agents_dir }}"
     state: directory
+
+- name: Look for the Grafana plugin that reads Prometheus
+  ansible.builtin.stat:
+    path: "{{ monitoring_plugin_file }}"
+  register: monitoring_plugin_stat
+
+- name: Read its installed version
+  ansible.builtin.slurp:
+    src: "{{ monitoring_plugin_file }}"
+  register: monitoring_plugin
+  when: monitoring_plugin_stat.stat.exists
+
+- name: Install the pinned plugin version
+  ansible.builtin.command:
+    argv:
+      - "{{ monitoring_prefix.stdout }}/opt/grafana/bin/grafana"
+      - cli
+      - --homepath
+      - "{{ monitoring_prefix.stdout }}/opt/grafana/share/grafana"
+      - --pluginsDir
+      - "{{ monitoring_data }}/grafana/plugins"
+      - plugins
+      - install
+      - prometheus
+      - "{{ monitoring_prometheus_plugin_version }}"
+  register: monitoring_plugin_install
+  until: monitoring_plugin_install.rc == 0
+  retries: 3
+  delay: 5
+  changed_when: true
+  when: >-
+    not monitoring_plugin_stat.stat.exists
+    or (monitoring_plugin.content | b64decode | from_json).info.version != monitoring_prometheus_plugin_version
 
 - name: Reconcile each service
   ansible.builtin.include_tasks: service.yml
@@ -70,6 +104,8 @@
         - provisioning/datasources/prometheus.yml
         - provisioning/dashboards/files.yml
         - dashboards/mac-mini.json
+      # Grafana loads plugins only at startup, so a new version needs a restart.
+      restart_on: "prometheus plugin {{ monitoring_prometheus_plugin_version }}"
       health: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/health"
   loop_control:
     loop_var: service
@@ -79,9 +115,9 @@
     service_plist: "{{ monitoring_agents_dir }}/com.macmini-ai-server.{{ service.name }}.plist"
     service_domain: "gui/{{ monitoring_uid.stdout }}"
 
-- name: Wait until Prometheus is collecting host metrics
+- name: Wait until Grafana can read host metrics from Prometheus
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ monitoring_prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22node%22%7D"
+    url: "http://127.0.0.1:{{ monitoring_grafana_port }}/api/datasources/proxy/uid/prometheus/api/v1/query?query=up%7Bjob%3D%22node%22%7D"
     return_content: true
   register: monitoring_target
   until: (monitoring_target.json | default({})).data.result | default([]) | map(attribute='value') | map('last') | list == ['1']

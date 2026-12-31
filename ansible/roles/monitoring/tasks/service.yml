@@ -22,7 +22,7 @@
   check_mode: true
   register: service_definition
   vars: &definition
-    config_digest: "{{ service_configs.results | map(attribute='stat.checksum') | join | hash('sha256') }}"
+    config_digest: "{{ (service_configs.results | map(attribute='stat.checksum') | join ~ service.restart_on | default('')) | hash('sha256') }}"
 
 - name: Check whether the service is loaded
   ansible.builtin.command: "launchctl print {{ service_domain }}/{{ service_label }}"
