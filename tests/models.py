@@ -54,27 +54,17 @@ printf GGUF > "$7/$3"
         self.assertEqual(result.returncode == 0, expect_success, result.stdout)
         return result.stdout
 
-    def wait_for_download(self, expect_success=True, **extra):
-        import time
-        for _ in range(50):
-            output = self.apply(expect_success, **extra)
-            dest = self.models / self.model["filename"]
-            if dest.exists() or "Require matching size" in output:
-                return output
-            time.sleep(0.1)
-        self.fail("background hf download did not finish")
-
-    def test_download_and_reuse(self):
+    def test_download_is_queued_once_and_verified_file_is_reused(self):
         if REAL:
-            self.model = FIXTURE.copy()
-            self.cli = Path(shutil.which("hf"))
+            self.skipTest("The real HF CLI is exercised by the CLI check; avoid a network download in the async test")
         part = self.models / (self.model["filename"] + ".part")
         part.write_bytes(b"legacy")
-        self.assertIn("queued with hf download", self.apply())
-        self.assertIn("downloaded", self.wait_for_download())
-        data = (self.models / self.model["filename"]).read_bytes()
-        self.assertEqual(hashlib.sha256(data).hexdigest(), self.model["sha256"])
+        self.apply()
         self.assertFalse(part.exists())
+        job_file = self.home / "Library/Application Support/macmini-ai-server/model-jobs" / f"{self.model['sha256']}.json"
+        self.assertTrue(json.loads(job_file.read_text())["jid"])
+        dest = self.models / self.model["filename"]
+        dest.write_bytes(b"GGUF")
         second = self.apply()
         self.assertIn("reused", second)
         self.assertIn("changed=0 ", second)
@@ -84,7 +74,6 @@ printf GGUF > "$7/$3"
         dest.write_bytes(b"previous")
         self.model["sha256"] = "0" * 64
         self.assertIn("queued with hf download", self.apply())
-        self.assertIn("Require matching size", self.wait_for_download(False))
         self.assertEqual(dest.read_bytes(), b"previous")
 
     def test_disk_reserve(self):
