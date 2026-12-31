@@ -1,0 +1,22 @@
+---
+- name: Prepare the RTX 3090 Ti PC
+  hosts: pc
+  gather_facts: false
+  become: false
+  pre_tasks:
+    - name: Read the kernel version
+      ansible.builtin.command: uname -r
+      register: pc_kernel
+      changed_when: false
+      check_mode: false
+
+    - name: Require Ubuntu in WSL2
+      ansible.builtin.assert:
+        that: "'microsoft' in pc_kernel.stdout | lower"
+        fail_msg: "Run this in Ubuntu on the PC. This machine's kernel is {{ pc_kernel.stdout }}."
+  roles:
+    - role: model_downloads
+      when: not ansible_check_mode
+    # Last, so it serves models that the previous role just published.
+    - role: pc_llama_server
+      when: not ansible_check_mode

@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test every role and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 

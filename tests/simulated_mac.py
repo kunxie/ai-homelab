@@ -128,7 +128,7 @@ class SimulatedMac(unittest.TestCase):
         self.addCleanup(server.shutdown)
         return server.server_port
 
-    def apply(self, *flags, expect_success=True, playbook="macmini.yml", **extra):
+    def apply(self, *flags, expect_success=True, playbook="macmini.yml", machine="macmini", **extra):
         settings = dict(self.settings, llama_runtime_enabled=False,
                         monitoring_health_retries=2, launch_agent_health_retries=2,
                         monitoring_node_exporter_port=self.port,
@@ -137,7 +137,7 @@ class SimulatedMac(unittest.TestCase):
                         monitoring_grafana_port=self.port,
                         tailscale_share_cli=str(self.home / "bin/tailscale")) | extra
         result = subprocess.run(
-            ["ansible-playbook", "-i", "inventory/macmini.yml", playbook,
+            ["ansible-playbook", "-i", f"inventory/{machine}.yml", playbook,
              "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
             env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
                      ANSIBLE_NOCOLOR="1", PATH=f"{self.home}/bin:{os.environ['PATH']}"),

@@ -1,7 +1,7 @@
 # AI homelab
 
 Provision home machines for local AI inference. The first is an M5 Pro Mac mini.
-An RTX 3090 Ti PC is [planned](docs/pc-plan.md). GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
+An RTX 3090 Ti PC is [being added](docs/pc-plan.md). GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
 and llama.cpp runtime, and serves the models over Tailscale.
 
 ## Start with Homebrew
@@ -53,7 +53,7 @@ run the same isolated checks locally.
 
 ```sh
 shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
+python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
@@ -75,11 +75,15 @@ Mini. This separate playbook requires administrator approval for writes.
 |---|---|
 | `macmini.yml` | The Mini's playbook |
 | `inventory/host_vars/macmini.yml` | The Mini's settings and list of models |
-| `roles/model_downloads` | Shared model catalog, downloads and verification |
-| Other `roles/` | Mac mini only for now |
+| `pc.yml` | The PC's playbook |
+| `inventory/host_vars/pc.yml` | The PC's settings and list of models |
+| `roles/model_downloads`, `roles/served_models` | Shared: model catalog, downloads and checks |
+| `roles/pc_*` | PC only |
+| Other `roles/` | Mac mini only |
 
 A merge deploys to a machine only if it changes that machine's files or shared ones.
-`scripts/affected.py` holds the rules. The PC is [planned](docs/pc-plan.md) next.
+`scripts/affected.py` holds the rules. The PC does not fetch deployments yet, so apply its
+playbook with `./scripts/pc.sh` in Ubuntu. See the [PC plan](docs/pc-plan.md).
 
 ## llama.cpp runtime
 

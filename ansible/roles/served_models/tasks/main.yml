@@ -1,0 +1,32 @@
+---
+# Check a running llama-server on any machine and set served_models_ready.
+# An mmproj file belongs to another model and cannot be served alone.
+- name: Find the models that are ready
+  ansible.builtin.find:
+    paths: "{{ served_models_dir }}"
+    patterns: "*.gguf"
+    excludes: "mmproj*"
+    recurse: true
+    depth: 2
+  register: served_models_files
+
+# The router lists models at startup, so ask it to look again after each deployment.
+- name: List the models through the public address
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ served_models_port }}/models?reload=1"
+    headers:
+      Host: "{{ served_models_url | urlsplit('netloc') }}"
+      Origin: "{{ served_models_url }}"
+  register: served_models_list
+
+- name: Name the ready models
+  ansible.builtin.set_fact:
+    served_models_ready: "{{ served_models_files.files | map(attribute='path') | map('dirname') | map('basename') | unique | sort }}"
+
+- name: Require every ready model to be served
+  ansible.builtin.assert:
+    that: served_models_missing | length == 0
+    fail_msg: "llama-server does not list {{ served_models_missing | join(', ') }}."
+    success_msg: "Serving {{ served_models_ready | join(', ') or 'no models yet' }}."
+  vars:
+    served_models_missing: "{{ served_models_ready | difference(served_models_list.json.data | map(attribute='id')) }}"

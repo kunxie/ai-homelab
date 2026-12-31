@@ -1,6 +1,6 @@
 # Plan: the RTX 3090 Ti PC as a second AI server
 
-**Status:** agreed direction, not built yet. SSH works as `kuns-pc`. The old vLLM
+**Status:** the playbook exists but has not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
 service is stopped and disabled, and about 539 GB of disk is free.
 
 The Mac mini stays the always-on server. The PC runs heavier models when it is
@@ -60,8 +60,8 @@ skipped. Unknown paths count as shared.
 - **Docker:** the Docker Desktop already on Windows, which offers the NVIDIA runtime
   to Ubuntu. It starts after signing in to Windows. Its other containers and images
   are left alone.
-- **No silent CPU fallback:** deployment fails unless the test model is loaded on
-  the GPU.
+- **No silent CPU fallback:** deployment fails unless the container sees the GPU, and a
+  model that does not fit on it fails to load.
 - **Network:** Tailscale runs only on Windows, as
   [Tailscale recommends](https://tailscale.com/docs/install/windows/wsl2). Tailscale
   Serve shares the port that Docker Desktop publishes on localhost. As on the
@@ -116,8 +116,8 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 
 1. **Inspect:** done.
 2. **Separate the machines:** done. Each has its own playbook, settings and model list.
-3. **Serve one model:** run the container, then check the GPU, the chat page and
-   the API.
+3. **Serve one model:** `ansible/pc.yml` runs the container with gpt-oss-20b. Apply it
+   with `./scripts/pc.sh` in Ubuntu, then check the speed, the chat page and the API.
 4. **Add the rest:** verified model downloads, metrics and the pull deployment.
 5. **Compare:** run the same models and prompts on both machines.
 6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.

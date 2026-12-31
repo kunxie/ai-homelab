@@ -1,0 +1,40 @@
+# Managed by Ansible.
+name: ai-homelab
+services:
+  llama-server:
+    image: {{ pc_llama_image }}
+    restart: unless-stopped
+    gpus: all
+    # Docker publishes the port on this PC only. Tailscale on Windows shares it.
+    ports:
+      - "127.0.0.1:{{ pc_llama_port }}:8080"
+    volumes:
+      - {{ (model_dir ~ ':/models:ro') | to_json }}
+      - {{ (pc_llama_cache ~ ':/cache') | to_json }}
+    environment:
+      # Visitors could otherwise start downloads through the router.
+      HF_ENDPOINT: "http://127.0.0.1:1/"
+      LLAMA_CACHE: /cache
+    command:
+      - --models-dir
+      - /models
+      - --models-max
+      - "1"
+      # Put the whole model on the GPU. One that does not fit fails to load
+      # instead of running slowly on the CPU.
+      - --n-gpu-layers
+      - all
+      - --fit
+      - "off"
+      - --ctx-size
+      - "{{ pc_llama_context_tokens }}"
+      - --parallel
+      - "1"
+      - --cache-ram
+      - "{{ pc_llama_prompt_cache_mib }}"
+      - --sleep-idle-seconds
+      - "{{ pc_llama_idle_seconds }}"
+      # The default lets any website call this server.
+      - --cors-origins
+      - {{ pc_llama_url | to_json }}
+      - --metrics

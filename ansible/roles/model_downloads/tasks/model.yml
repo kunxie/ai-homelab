@@ -111,12 +111,12 @@
 
 - name: Check available KiB before starting a download
   ansible.builtin.command:
-    argv: [df, -Pk, "{{ model_dir }}"]
+    argv: [df, -Pk, "{{ model_space_path }}"]
   register: disk
   changed_when: false
   when: download_needed | bool
 
-- name: Reserve free space for macOS
+- name: Reserve free space for the system
   ansible.builtin.assert:
     that: (disk.stdout_lines[-1].split()[3] | int) * 1024 >= model.size + (model_reserve_bytes | int)
   when: download_needed | bool
