@@ -11,7 +11,9 @@ login user.
 
 From a device on the tailnet, open <https://kuns-mac-mini.tail86100a.ts.net>.
 The home page is the mactop dashboard. Open Dashboards, then Mac mini health,
-for free disk space, uptime and network use.
+for free disk space, uptime and network use. Its **Disk used by** panel separates
+models, unfinished model downloads and metrics from everything else. A small
+scheduled script measures those folders every 5 minutes.
 
 Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to

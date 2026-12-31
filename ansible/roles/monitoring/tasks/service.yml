@@ -59,7 +59,8 @@
 - name: Wait until the service is healthy
   ansible.builtin.uri:
     url: "{{ service.health }}"
+    return_content: true
   register: service_health
-  until: service_health.status == 200
+  until: service_health.status == 200 and service.health_text | default('') in service_health.content
   retries: "{{ monitoring_health_retries }}"
   delay: 1

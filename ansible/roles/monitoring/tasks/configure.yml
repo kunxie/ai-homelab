@@ -38,6 +38,7 @@
     - "{{ monitoring_config }}/dashboards"
     - "{{ monitoring_data }}"
     - "{{ monitoring_data }}/prometheus"
+    - "{{ monitoring_data }}/textfile"
     - "{{ monitoring_data }}/grafana"
     - "{{ monitoring_data }}/grafana/plugins"
 
@@ -52,6 +53,12 @@
     src: dashboards/mactop.json
     dest: "{{ monitoring_config }}/dashboards/mactop.json"
     mode: "0600"
+
+- name: Install the disk usage script
+  ansible.builtin.copy:
+    src: disk-usage.sh
+    dest: "{{ monitoring_config }}/disk-usage.sh"
+    mode: "0700"
 
 - name: Look for the Grafana plugin that reads Prometheus
   ansible.builtin.stat:
@@ -94,9 +101,23 @@
       command:
         - "{{ monitoring_prefix.stdout }}/opt/node_exporter/bin/node_exporter"
         - "--web.listen-address=127.0.0.1:{{ monitoring_node_exporter_port }}"
+        - "--collector.textfile.directory={{ monitoring_data }}/textfile"
         - --log.level=warn
       configs: []
       health: "http://127.0.0.1:{{ monitoring_node_exporter_port }}/metrics"
+    # Runs on a schedule and exits. node_exporter serves the file it writes.
+    - name: disk_usage
+      command:
+        - /bin/bash
+        - "{{ monitoring_config }}/disk-usage.sh"
+        - "{{ monitoring_models_dir }}"
+        - "{{ monitoring_data }}/prometheus"
+        - "{{ monitoring_data }}/textfile/disk_usage.prom"
+      interval: "{{ monitoring_disk_usage_interval }}"
+      configs: []
+      restart_on: "{{ lookup('ansible.builtin.file', 'disk-usage.sh') }}"
+      health: "http://127.0.0.1:{{ monitoring_node_exporter_port }}/metrics"
+      health_text: macmini_disk_usage_bytes
     - name: mactop
       command:
         - "{{ monitoring_prefix.stdout }}/opt/mactop/bin/mactop"
