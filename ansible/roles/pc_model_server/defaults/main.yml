@@ -1,0 +1,23 @@
+---
+# vllm or llama_server. Only one runs, because each needs most of the GPU memory.
+pc_engine: vllm
+pc_server_port: 9931
+pc_server_config: "{{ pc_root }}/config/model-server"
+pc_server_cache: "{{ pc_root }}/model-server-cache"
+# vLLM compiles and warms up the model before it is ready.
+pc_server_start_seconds: 900
+
+# vLLM v0.36.0 for linux/amd64.
+pc_vllm_image: vllm/vllm-openai@sha256:c2e25b009b8319d13555ef770547208444d6d5d8ab6eed6ef407871863a32ec1
+pc_vllm_context_tokens: 32768
+pc_vllm_parallel_requests: 16
+# Windows also uses this GPU, so leave it some memory.
+pc_vllm_gpu_memory: 0.85
+# Options that only this model needs.
+pc_vllm_options: []
+
+# llama.cpp b13849 with CUDA 12.8, for linux/amd64.
+pc_llama_image: ghcr.io/ggml-org/llama.cpp@sha256:315dd1a3547b75dc9e07b0538fddff818c75c193c77ad67e00018b7f105a68db
+pc_llama_context_tokens: 32768
+pc_llama_idle_seconds: 900
+pc_llama_prompt_cache_mib: 4096

@@ -1,0 +1,69 @@
+# Managed by Ansible.
+name: ai-homelab
+services:
+  {{ pc_engine }}:
+    image: {{ pc_server_image }}
+    restart: unless-stopped
+    gpus: all
+    # Docker publishes the port on this PC only. Tailscale on Windows shares it.
+    ports:
+      - "127.0.0.1:{{ pc_server_port }}:8080"
+    volumes:
+      - {{ (model_dir ~ ':/models:ro') | to_json }}
+      - {{ (pc_server_cache ~ ':/cache') | to_json }}
+    healthcheck:
+      test: [CMD, curl, --fail, --silent, "http://localhost:8080/health"]
+      interval: 5s
+      start_period: {{ pc_server_start_seconds }}s
+{% if pc_engine == 'vllm' %}
+    shm_size: 2gb
+    environment:
+      HF_HUB_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      VLLM_CACHE_ROOT: /cache/vllm
+      # gpt-oss needs OpenAI's public vocabulary file, downloaded once.
+      TIKTOKEN_RS_CACHE_DIR: /cache
+    command:
+      - {{ ('/models/' ~ pc_vllm_model) | to_json }}
+      - --served-model-name
+      - {{ pc_vllm_model | to_json }}
+      - --port
+      - "8080"
+      - --max-model-len
+      - "{{ pc_vllm_context_tokens }}"
+      - --max-num-seqs
+      - "{{ pc_vllm_parallel_requests }}"
+      - --gpu-memory-utilization
+      - "{{ pc_vllm_gpu_memory }}"
+{% for option in pc_vllm_options %}
+      - {{ option | to_json }}
+{% endfor %}
+{% else %}
+    environment:
+      # Visitors could otherwise start downloads through the router.
+      HF_ENDPOINT: "http://127.0.0.1:1/"
+      LLAMA_CACHE: /cache
+    command:
+      - --models-dir
+      - /models
+      - --models-max
+      - "1"
+      # Put the whole model on the GPU. One that does not fit fails to load
+      # instead of running slowly on the CPU.
+      - --n-gpu-layers
+      - all
+      - --fit
+      - "off"
+      - --ctx-size
+      - "{{ pc_llama_context_tokens }}"
+      - --parallel
+      - "1"
+      - --cache-ram
+      - "{{ pc_llama_prompt_cache_mib }}"
+      - --sleep-idle-seconds
+      - "{{ pc_llama_idle_seconds }}"
+      # The default lets any website call this server.
+      - --cors-origins
+      - {{ pc_server_url | to_json }}
+      - --metrics
+{% endif %}

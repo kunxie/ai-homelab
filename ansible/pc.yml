@@ -18,5 +18,5 @@
     - role: model_downloads
       when: not ansible_check_mode
     # Last, so it serves models that the previous role just published.
-    - role: pc_llama_server
+    - role: pc_model_server
       when: not ansible_check_mode

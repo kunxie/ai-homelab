@@ -62,5 +62,85 @@
     "filename": "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
     "size": 355709376,
     "sha256": "24eaf9a96fa94fe36ed0c1de68d44cccdb3f2229ee614e5b1b5bab951bc37883"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "config.json",
+    "size": 1806,
+    "sha256": "3a2a26ded679375b7928ddeca59764df7cea83220c1961035f6d6e232659e9ce"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "generation_config.json",
+    "size": 177,
+    "sha256": "f9970ada892d2d1f72e3ed0a6535ccebadd11897318794ca671d8c7014c957da"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "tokenizer_config.json",
+    "size": 4200,
+    "sha256": "9279e942392b742d633c7adbb89ebe002c98399db8926a7af5125c726f404070"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "special_tokens_map.json",
+    "size": 98,
+    "sha256": "dd5e191d20c12d2fee1da5bae14ca1db0f5f4215300af691f23cdee97120a293"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "tokenizer.json",
+    "size": 27868174,
+    "sha256": "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "chat_template.jinja",
+    "size": 16738,
+    "sha256": "a4c9919cbbd4acdd51ccffe22da049264b1b73e59055fa58811a99efbd7c8146"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "model.safetensors.index.json",
+    "size": 36355,
+    "sha256": "0e085b977c4c9942f85938828e8c989ed7d5cdabf852e4da6a67c116cd502cd1"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "model-00000-of-00002.safetensors",
+    "size": 4792272488,
+    "sha256": "16d0f997dcfc4462089d536bffe51b4bcea2f872f5c430be09ef8ed392312427"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "model-00001-of-00002.safetensors",
+    "size": 4798702184,
+    "sha256": "4fbe328ab445455d6f58dc73852b85873bd626986310abd91cd4d2ce3245eaea"
+  },
+  {
+    "folder": "gpt-oss-20b",
+    "repo": "openai/gpt-oss-20b",
+    "revision": "6cee5e81ee83917806bbde320786a8fb61efebee",
+    "filename": "model-00002-of-00002.safetensors",
+    "size": 4170342232,
+    "sha256": "a18106b209e9ab35c3406db4f6f12a927364a058b21e9d1373d682e20674b303"
   }
 ]

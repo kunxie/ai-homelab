@@ -1,0 +1,61 @@
+---
+- name: Require a known engine and, for vLLM, a chosen model
+  ansible.builtin.assert:
+    that:
+      - pc_engine in ['vllm', 'llama_server']
+      - pc_engine != 'vllm' or pc_vllm_model in model_names
+    fail_msg: "Set pc_engine to vllm or llama_server, and pc_vllm_model to one of model_names."
+
+- name: Look for Docker
+  ansible.builtin.command: docker version --format json
+  register: pc_docker
+  changed_when: false
+  failed_when: false
+
+- name: Require a running Docker Desktop
+  ansible.builtin.assert:
+    that: pc_docker.rc == 0
+    fail_msg: "Docker is not reachable. Start Docker Desktop on Windows and enable it for Ubuntu under Settings, Resources, WSL integration."
+
+- name: Create private model server directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ pc_server_config }}"
+    - "{{ pc_server_cache }}"
+
+- name: Look for the pinned image
+  ansible.builtin.command:
+    argv: [docker, image, inspect, "{{ pc_server_image }}"]
+  register: pc_image
+  changed_when: false
+  failed_when: false
+
+- name: Download the pinned image
+  ansible.builtin.command:
+    argv: [docker, pull, --quiet, "{{ pc_server_image }}"]
+  when: pc_image.rc != 0
+
+# vLLM cannot start without its model. Files appear here only after their checksum matches.
+- name: Look for every file of the vLLM model
+  ansible.builtin.stat:
+    path: "{{ model_dir }}/{{ item.folder }}/{{ item.filename }}"
+  loop: "{{ model_catalog | selectattr('folder', 'eq', pc_vllm_model) if pc_engine == 'vllm' else [] }}"
+  loop_control:
+    label: "{{ item.filename }}"
+  register: pc_vllm_files
+
+- name: Decide whether the server can start
+  ansible.builtin.set_fact:
+    pc_server_ready: "{{ pc_vllm_files.results | rejectattr('stat.exists') | length == 0 }}"
+
+- name: Say that the model is still downloading
+  ansible.builtin.debug:
+    msg: "{{ pc_vllm_model }} is still downloading, so the server was not changed. Run this again when it is done."
+  when: not pc_server_ready
+
+- name: Run the chosen engine
+  ansible.builtin.include_tasks: run.yml
+  when: pc_server_ready

@@ -1,0 +1,73 @@
+---
+- name: Write the container definition
+  ansible.builtin.template:
+    src: compose.yaml.j2
+    dest: "{{ pc_server_config }}/compose.yaml"
+    mode: "0600"
+
+# llama-server would otherwise start without an error and run on the CPU.
+# vLLM needs no check, because its CUDA image does not start without a GPU.
+- name: Ask llama-server which GPUs it can use
+  ansible.builtin.command:
+    argv: "{{ pc_compose + ['run', '--rm', '--no-deps', 'llama_server', '--list-devices'] }}"
+  register: pc_llama_devices
+  changed_when: false
+  when: pc_engine == 'llama_server'
+
+- name: Require the NVIDIA GPU
+  ansible.builtin.assert:
+    that: "'CUDA0' in pc_llama_devices.stdout ~ pc_llama_devices.stderr"
+    fail_msg: "The container cannot use the NVIDIA GPU. Check nvidia-smi in Ubuntu and the Windows driver."
+  when: pc_engine == 'llama_server'
+
+- name: Read the running container
+  ansible.builtin.command:
+    argv: "{{ pc_compose + ['ps', '--quiet'] }}"
+  register: pc_container_before
+  changed_when: false
+
+- name: Start the server
+  block:
+    # Removing orphans stops the other engine first, which frees the GPU.
+    - name: Start the engine and wait until it is healthy
+      ansible.builtin.command:
+        argv: "{{ pc_compose + ['up', '--detach', '--remove-orphans', '--wait', '--wait-timeout', pc_server_start_seconds | string] }}"
+      changed_when: false
+  rescue:
+    - name: Read the server's last messages
+      ansible.builtin.command:
+        argv: "{{ pc_compose + ['logs', '--no-color', '--tail', '40'] }}"
+      register: pc_server_log
+      changed_when: false
+
+    - name: Report why the server did not start
+      ansible.builtin.fail:
+        msg: "{{ pc_engine }} did not become healthy. Its last messages:\n{{ pc_server_log.stdout }}"
+
+- name: Report whether the container was replaced
+  ansible.builtin.command:
+    argv: "{{ pc_compose + ['ps', '--quiet'] }}"
+  register: pc_container_after
+  changed_when: pc_container_after.stdout != pc_container_before.stdout
+
+- name: Ask vLLM for its models
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ pc_server_port }}/v1/models"
+  register: pc_vllm_served
+  when: pc_engine == 'vllm'
+
+- name: Require vLLM to serve the chosen model
+  ansible.builtin.assert:
+    that: pc_vllm_model in pc_vllm_served.json.data | map(attribute='id')
+    fail_msg: "vLLM does not list {{ pc_vllm_model }}."
+    success_msg: "Serving {{ pc_vllm_model }}."
+  when: pc_engine == 'vllm'
+
+- name: Check the models llama-server serves
+  ansible.builtin.include_role:
+    name: served_models
+  vars:
+    served_models_dir: "{{ model_dir }}"
+    served_models_port: "{{ pc_server_port }}"
+    served_models_url: "{{ pc_server_url }}"
+  when: pc_engine == 'llama_server'

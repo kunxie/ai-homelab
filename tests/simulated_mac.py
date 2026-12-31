@@ -81,7 +81,7 @@ class Healthy(BaseHTTPRequestHandler):
     def do_GET(self):
         self.requests[self.path] = self.headers
         data = {"result": [{"value": [0, self.target]}]}
-        if self.path.startswith("/models"):
+        if self.path.startswith(("/models", "/v1/models")):
             data = [{"id": name} for name in self.served]
         body = json.dumps({"metrics": self.metrics, "data": data}).encode()
         self.send_response(200)
