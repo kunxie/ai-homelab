@@ -1,6 +1,6 @@
 # Plan: the RTX 3090 Ti PC as a second AI server
 
-**Status:** the playbook exists but has not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
+**Status:** the server, monitoring and updates are written but have not run on the PC yet. SSH works as `kuns-pc`. The old vLLM
 service is stopped and disabled, and about 539 GB of disk is free.
 
 The Mac mini stays the always-on server with several models. The PC runs one strong
@@ -77,31 +77,40 @@ skipped. Unknown paths count as shared.
 
 ## Monitoring
 
-The PC gets the same coverage as the Mini. Its exporters run on the PC, and the
-Mini's Prometheus and Grafana collect and show both machines, so history stays
-available while the PC is off.
+Exporters run on the PC. The Mini's Prometheus and Grafana collect and show both
+machines, so history stays available while the PC is off.
 
 | Exporter on the PC | Shows |
 |---|---|
 | [nvidia_gpu_exporter](https://github.com/utkuozdemir/nvidia_gpu_exporter) | GPU load, memory, temperature and power |
-| [windows_exporter](https://github.com/prometheus-community/windows_exporter) | CPU, memory, disk and network of the whole PC |
-| [node_exporter](https://github.com/prometheus/node_exporter) | The Ubuntu side only |
+| [node_exporter](https://github.com/prometheus/node_exporter) | CPU, memory, disk and network that Ubuntu sees |
 | vLLM or `llama-server` | Token speed and requests |
 
-A PC that is off shows as a gap, not as a failed deployment.
+A PC that is off shows as a gap, not as a failed deployment. Ubuntu sees only its own
+24 GB of memory. [windows_exporter](https://github.com/prometheus-community/windows_exporter)
+can add the Windows side later, but must be installed by hand.
+
+**Later:** OpenTelemetry traces from vLLM and an API in front of it, to show where each
+request spends its time. Traces must never contain prompts or answers.
 
 ## Deployment
 
-The Mini accepts a pushed deployment, but the PC is often off. The proposal is
-a pull:
+The Mini accepts a pushed deployment, but the PC is often off, so it pulls:
 
-1. After CI passes on `main`, a job moves a `pc-release` branch to that commit if it
+1. After CI passes on `main`, a job moves the `pc-release` branch to that commit if it
    affects the PC.
-2. Every few minutes, a systemd timer on the PC fetches the branch with its own read-only deploy key.
-3. If the commit is new, the PC runs its playbook and then its checks.
+2. Every 15 minutes, a systemd timer on the PC fetches that branch.
+3. If the commit is new, the PC runs its playbook, which includes the checks. A failed
+   update is tried again. When a model finishes downloading, the playbook runs once
+   more to verify and serve it.
 
-A PC that was off catches up when it starts. It needs no inbound SSH and no
-GitHub token. Only the CI job should move `pc-release`.
+A PC that was off catches up when it starts. The repository is public, so the PC needs
+no key. **Whoever can move `pc-release` can run code on the PC**, so only the CI job should.
+
+```sh
+systemctl --user list-timers ai-homelab-update.timer
+journalctl --user -u ai-homelab-update -n 50
+```
 
 ## One-time setup by hand
 
@@ -110,10 +119,9 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 1. Keep the NVIDIA driver updated.
 2. In `.wslconfig`, keep 24 GB of memory and 8 GB of swap, and turn off the idle
    shutdown.
-3. Install windows_exporter.
-4. Start Docker Desktop and Ubuntu at sign-in, and share the port with Tailscale
-   Serve.
-5. Register the PC's read-only deploy key on GitHub.
+3. Start Docker Desktop and Ubuntu at sign-in.
+4. Remove the old vLLM share once, from Ubuntu:
+   `~/.local/bin/tailscale serve --https=443 off`. Ansible does not replace it by itself.
 
 ## Milestones
 
@@ -122,7 +130,7 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 3. **Serve one model:** `ansible/pc.yml` runs vLLM with gpt-oss-20b. Apply it with
    `./scripts/pc.sh` in Ubuntu, and again when the model has downloaded. Then check the
    speed and the API.
-4. **Add the rest:** metrics and the pull deployment.
+4. **Monitoring and updates:** written. They start with the first `./scripts/pc.sh`.
 5. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
    once, then gpt-oss-20b on both machines.
 6. **Retire inference-lab:** point its README here and archive the repository. Its history and vLLM settings stay readable.

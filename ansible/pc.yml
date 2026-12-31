@@ -15,6 +15,11 @@
         that: "'microsoft' in pc_kernel.stdout | lower"
         fail_msg: "Run this in Ubuntu on the PC. This machine's kernel is {{ pc_kernel.stdout }}."
   roles:
+    # First, so that a fix can still arrive if a later role fails.
+    - role: pc_updates
+      when: not ansible_check_mode
+    - role: pc_monitoring
+      when: not ansible_check_mode
     - role: model_downloads
       when: not ansible_check_mode
     # Last, so it serves models that the previous role just published.

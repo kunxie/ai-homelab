@@ -1,0 +1,16 @@
+---
+- name: Create the user service directory
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
+    state: directory
+    mode: "0700"
+
+- name: Run each exporter
+  ansible.builtin.include_tasks: exporter.yml
+  loop: "{{ pc_exporters }}"
+  loop_control:
+    loop_var: exporter
+    label: "{{ exporter.name }}"
+  vars:
+    exporter_dir: "{{ pc_root }}/exporters/{{ exporter.name }}-{{ exporter.version }}"
+    exporter_unit: "ai-homelab-{{ exporter.name }}.service"

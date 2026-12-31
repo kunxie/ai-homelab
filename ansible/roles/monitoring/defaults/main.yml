@@ -15,6 +15,8 @@ monitoring_prometheus_plugin_version: 13.3.2
 monitoring_retention_time: 3y
 monitoring_retention_size: 50GB
 monitoring_health_retries: 60
+# Tailnet name of the PC to collect from. Empty means none.
+monitoring_pc_host: ""
 monitoring_tailscale_enabled: false
 # Port 443 belongs to the model API.
 monitoring_tailscale_port: 8443

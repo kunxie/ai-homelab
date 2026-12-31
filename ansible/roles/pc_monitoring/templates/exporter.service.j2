@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=AI homelab {{ exporter.name }}
+
+[Service]
+ExecStart="{{ exporter_dir }}/{{ exporter.file }}" --web.listen-address=127.0.0.1:{{ exporter.port }} {{ exporter.options | join(' ') }}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

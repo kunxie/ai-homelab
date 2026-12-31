@@ -22,3 +22,19 @@ scrape_configs:
       autoload: ["false"]
     file_sd_configs:
       - files: ["{{ monitoring_model_targets }}"]
+{% if monitoring_pc_host %}
+  # The PC is not always on, so these can be down without a failure here.
+  - job_name: pc_node
+    scheme: https
+    static_configs:
+      - targets: ["{{ monitoring_pc_host }}:9100"]
+  - job_name: pc_gpu
+    scheme: https
+    static_configs:
+      - targets: ["{{ monitoring_pc_host }}:9835"]
+  - job_name: vllm
+    scheme: https
+    scrape_interval: 5s
+    static_configs:
+      - targets: ["{{ monitoring_pc_host }}:443"]
+{% endif %}

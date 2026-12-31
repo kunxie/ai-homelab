@@ -1,0 +1,59 @@
+---
+- name: Create the exporter's directory
+  ansible.builtin.file:
+    path: "{{ exporter_dir }}"
+    state: directory
+    mode: "0700"
+
+- name: Download the pinned exporter
+  ansible.builtin.get_url:
+    url: "{{ exporter.url }}"
+    dest: "{{ exporter_dir }}/release.tar.gz"
+    checksum: "sha256:{{ exporter.sha256 }}"
+    mode: "0600"
+
+- name: Unpack it
+  ansible.builtin.command:
+    argv: [tar, -xzf, "{{ exporter_dir }}/release.tar.gz", -C, "{{ exporter_dir }}"]
+    creates: "{{ exporter_dir }}/{{ exporter.file }}"
+
+- name: Write the service definition
+  ansible.builtin.template:
+    src: exporter.service.j2
+    dest: "{{ lookup('env', 'HOME') }}/.config/systemd/user/{{ exporter_unit }}"
+    mode: "0600"
+  register: exporter_definition
+
+- name: Check whether the exporter is running
+  ansible.builtin.command:
+    argv: [systemctl, --user, is-active, "{{ exporter_unit }}"]
+  register: exporter_active
+  changed_when: false
+  failed_when: false
+
+- name: Start the exporter, now and at every start of Ubuntu
+  ansible.builtin.command:
+    argv: "{{ item }}"
+  loop:
+    - [systemctl, --user, daemon-reload]
+    - [systemctl, --user, enable, "{{ exporter_unit }}"]
+    - [systemctl, --user, restart, "{{ exporter_unit }}"]
+  changed_when: true
+  when: exporter_definition is changed or exporter_active.rc != 0
+
+- name: Wait until the exporter answers
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ exporter.port }}/metrics"
+  register: exporter_health
+  until: exporter_health.status == 200
+  retries: "{{ pc_monitoring_health_retries }}"
+  delay: 1
+
+- name: Share the exporter with the tailnet
+  ansible.builtin.include_role:
+    name: tailscale_share
+  vars:
+    share_name: "{{ exporter.name }}"
+    share_target: "http://127.0.0.1:{{ exporter.port }}"
+    share_port: "{{ exporter.port }}"
+    share_enabled: "{{ pc_tailscale_enabled }}"

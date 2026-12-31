@@ -8,7 +8,7 @@
 
 - name: Explain why the service is not shared
   ansible.builtin.debug:
-    msg: "Tailscale is not installed, so {{ share_name }} is available only on this Mac."
+    msg: "Tailscale is not installed, so {{ share_name }} is available only on this machine."
   when: share_enabled | bool and not tailscale_cli.stat.exists
 
 - name: Reconcile sharing
@@ -22,7 +22,7 @@
          | map(attribute='key') | map('regex_replace', '^.*:', '') | list }}
     wanted_ports: "{{ [share_port | string] if share_enabled | bool else [] }}"
   block:
-    - name: Read what this Mac shares over Tailscale
+    - name: Read what this machine shares over Tailscale
       ansible.builtin.command:
         argv: ["{{ tailscale_share_cli }}", serve, status, --json]
       register: tailscale_shares

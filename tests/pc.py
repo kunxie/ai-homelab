@@ -1,7 +1,9 @@
-"""Run the PC playbook with a simulated Docker. It does not need the PC or a GPU."""
+"""Run the PC playbook with simulated Docker, systemd and Tailscale. It needs no PC or GPU."""
+import hashlib
 import json
 import os
 import subprocess
+import tarfile
 import unittest
 
 from simulated_mac import ANSIBLE, SimulatedMac
@@ -35,24 +37,51 @@ case "$4" in
 esac
 """
 
+SYSTEMCTL = """#!/bin/bash
+set -eu
+[[ $1 == --user ]]
+case "$2" in
+  is-active) [[ -e $HOME/active-$3 ]] ;;
+  daemon-reload|enable) ;;
+  restart) [[ -f $HOME/.config/systemd/user/$3 ]]; touch "$HOME/active-$3"; echo "restart $3" >> "$HOME/systemd" ;;
+  *) exit 2 ;;
+esac
+"""
+LOGINCTL = """#!/bin/bash
+set -eu
+case "$1" in
+  show-user) if [[ -e $HOME/linger ]]; then echo yes; else echo no; fi ;;
+  enable-linger) touch "$HOME/linger" ;;
+  *) exit 2 ;;
+esac
+"""
+
 
 class PC(SimulatedMac):
     def setUp(self):
         super().setUp()
-        for name, script in (("uname", UNAME), ("docker", DOCKER), ("hf", "#!/bin/bash\n")):
+        for name, script in (("uname", UNAME), ("docker", DOCKER), ("hf", "#!/bin/bash\n"),
+                             ("systemctl", SYSTEMCTL), ("loginctl", LOGINCTL)):
             path = self.home / "bin" / name
             path.write_text(script)
             path.chmod(0o700)
         self.data = self.home / ".local/share/ai-homelab"
         self.handler.served = ["gpt-oss-20b"]
+        (self.home / "exporter").write_text("#!/bin/bash\n")
+        archive = self.home / "exporter.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(self.home / "exporter", "exporter")
+        self.exporter = dict(name="test_exporter", version="1", url=archive.as_uri(), file="exporter",
+                             sha256=hashlib.sha256(archive.read_bytes()).hexdigest(), port=self.serve_again(), options=["--extra"])
 
     def configure(self, *flags, **options):
-        """Run only the server role. The real checksums would reject simulated model files."""
         settings = dict(model_hf_cli=str(self.home / "bin/hf"), pc_server_port=self.port,
-                        pc_server_url=ADDRESS) | options
+                        pc_server_url=ADDRESS, pc_exporters=[self.exporter],
+                        pc_monitoring_health_retries=2) | options
         return self.apply(*flags, playbook="pc.yml", machine="pc", **settings)
 
     def serve(self, *flags, **options):
+        """Run only the server role. The real checksums would reject simulated model files."""
         return self.configure("--start-at-task", "Require a known engine and, for vLLM, a chosen model",
                               *flags, **options)
 
@@ -82,6 +111,7 @@ class PC(SimulatedMac):
         self.assertNotIn("allowed-origins", definition)
         self.assertIn("changed=0 ", self.serve())
         self.assertEqual(self.docker_actions(), ["pull", "start"])
+        self.assertEqual(self.tailscale_actions(), ["share 443"])
 
     def test_vllm_waits_for_every_model_file(self):
         self.add_vllm_model(skip="tokenizer.json")
@@ -141,8 +171,25 @@ class PC(SimulatedMac):
         self.configure("--check")
         self.assertFalse(self.data.exists())
 
-    def test_whole_playbook_works_without_models(self):
-        self.assertIn("Serving no models yet.", self.configure(model_names=[], pc_engine="llama_server"))
+    def test_whole_playbook_starts_every_service_once(self):
+        options = dict(model_names=[], pc_engine="llama_server")
+        self.assertIn("Serving no models yet.", self.configure(**options))
+        self.assertIn("changed=0 ", self.configure(**options))
+        self.assertEqual((self.home / "systemd").read_text().splitlines(),
+                         ["restart ai-homelab-update.timer", "restart ai-homelab-test_exporter.service"])
+        self.assertTrue((self.home / "linger").exists())
+        self.assertEqual(self.tailscale_actions(), [f"share {self.exporter['port']}", "share 443"])
+        units = self.home / ".config/systemd/user"
+        self.assertIn(f"--web.listen-address=127.0.0.1:{self.exporter['port']} --extra\n",
+                      (units / "ai-homelab-test_exporter.service").read_text())
+        # Otherwise systemd would kill the model downloads when an update ends.
+        self.assertIn("KillMode=process\n", (units / "ai-homelab-update.service").read_text())
+
+    def test_exporter_with_a_wrong_checksum_is_not_started(self):
+        self.exporter["sha256"] = "0" * 64
+        self.assertIn("checksum", self.configure(expect_success=False).lower())
+        # The update timer is already running, so a fix can still arrive.
+        self.assertEqual((self.home / "systemd").read_text(), "restart ai-homelab-update.timer\n")
 
     def test_chosen_models_are_in_the_catalog(self):
         """Read the real settings of every machine."""

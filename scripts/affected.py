@@ -16,7 +16,7 @@ MACHINES = {
         "ansible/inventory/host_vars/macmini.yml",
         *(f"ansible/roles/{role}/*" for role in (
             "bootstrap", "launch_agent", "llama_runtime", "model_server",
-            "monitoring", "power_management", "tailscale_share")),
+            "monitoring", "power_management")),
     ],
     "pc": [
         "ansible/pc.yml", "ansible/inventory/pc.yml",
