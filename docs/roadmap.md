@@ -27,6 +27,10 @@
 - [ ] Record deployment duration and recovery time during a failed rollout.
 - [ ] Document shutdown, credential rotation and recovery on a fresh Mini.
 
+## 5. Second server
+
+- [ ] Add the RTX 3090 Ti PC. See the [plan](pc-plan.md).
+
 ## Future first boot on a Mac mini or Mac Studio
 
 Use the administrator Mac as the Ansible controller for initial provisioning.
