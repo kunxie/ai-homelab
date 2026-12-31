@@ -1,6 +1,8 @@
 # Model API and chat page
 
-`llama-server` serves every model in `models/` from one address. Only devices on
+This page covers the Mac mini. The [PC](pc-plan.md) runs vLLM at its own address.
+
+`llama-server` serves every model in the Mini's `models/` folder from one address. Only devices on
 the tailnet can reach it.
 
 | Use | Address |

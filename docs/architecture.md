@@ -1,6 +1,12 @@
 # Architecture
 
-## Current boundary
+## Overview
+
+One repository manages two machines. Each has its own playbook, settings and models, and they
+share only the code that is the same on both. This page describes the Mac mini. The
+[PC plan](pc-plan.md) describes the PC, which runs vLLM in Docker instead.
+
+## Host setup
 
 The bootstrap runs locally on native arm64 macOS. Homebrew installs the
 tools needed to run Ansible. The inventory explicitly targets localhost
@@ -15,8 +21,8 @@ weights or losing host state. The role manages permissions and preserves
 file contents. Installed tool versions are reported, not pinned.
 
 GitHub-hosted macOS CI checks pull requests and pushes to main with
-read-only repository access. Only the separate deployment job uses a restricted SSH credential.
-Deployment is disabled until the repository owner enables it.
+read-only repository access. Only the separate deployment jobs use restricted SSH credentials, one for each machine.
+A repository variable turns deployment on or off for each machine.
 
 ## Read-only Git access
 
@@ -33,8 +39,8 @@ fingerprints before accepting any rotation.
 
 ## Push-based deployment
 
-After the macOS tests pass on a push to main, a Linux runner joins
-Tailscale through OIDC and requests deployment of the tested commit.
+After the tests pass on a push to main, a Linux runner joins
+Tailscale through OIDC and requests deployment of the tested commit to each machine it affects.
 Pull requests and manual runs skip deployment. See the [runbook](deployment.md).
 
 The Mini accepts one forced SSH command. It fetches main with the separate
@@ -42,13 +48,13 @@ read-only Git key, rejects stale requests, stages a release outside the
 checkout, runs the unprivileged site playbook and verifies the host before
 switching the current symlink. No polling service or release API is required.
 A failed check preserves the previous symlink. It cannot reverse changes
-Ansible already made. Service readiness and rollback belong to the future
-inference deployment. Power management stays manual.
+Ansible already made. To roll back, merge a revert. Power management stays manual.
 
 ## Host monitoring
 
 mactop, node_exporter, Prometheus and Grafana run as LaunchAgents and listen on
 loopback only. Tailscale Serve shares Grafana inside the tailnet.
+Prometheus also collects the PC's metrics over the tailnet, so one Grafana shows both machines.
 Configuration lives in `config/monitoring/` and history in
 `monitoring/`. See the [guide](monitoring.md).
 
@@ -59,6 +65,5 @@ on loopback only. Its router mode serves each folder in `models/` as one model.
 Tailscale Serve shares it on port 443 and Grafana on 8443, so tailnet access
 rules decide who can connect. See the [guide](model-server.md).
 
-Next, add request latency, throughput and failures to the existing Prometheus
-and Grafana.
+Prometheus and Grafana chart the speed, tokens and requests of each model.
 Exclude prompts, responses and credentials from logs and metric labels.

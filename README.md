@@ -1,19 +1,35 @@
 # AI homelab
 
-Provision home machines for local AI inference. The first is an M5 Pro Mac mini.
-An RTX 3090 Ti PC is [being added](docs/pc-plan.md). GitHub Actions tests and [deploys](docs/deployment.md) the host configuration
-and llama.cpp runtime, and serves the models over Tailscale.
+Ansible sets up two home machines for local AI inference, and Tailscale shares their
+models and dashboards privately. GitHub Actions tests every change and
+[deploys](docs/deployment.md) it after a merge to `main`.
 
-## Start with Homebrew
+| | Mac mini | PC |
+|---|---|---|
+| **Hardware** | M5 Pro, 24 GB shared memory | RTX 3090 Ti, 24 GB GPU memory |
+| **Inference** | [llama-server](docs/model-server.md) with several models | [vLLM](docs/pc-plan.md) with one model |
+| **Status** | **Running**, deployed by merges | **In setup**: monitoring runs, vLLM and deployment come next |
+
+The Mini's Grafana shows [both machines](docs/monitoring.md).
+
+| Guide | About |
+|---|---|
+| [Architecture](docs/architecture.md) | How the parts fit together |
+| [Deployment](docs/deployment.md) | What a merge does, and its one-time setup |
+| [Model server](docs/model-server.md) | The Mini's chat page and API |
+| [Monitoring](docs/monitoring.md) | Dashboards and metrics |
+| [PC](docs/pc-plan.md) | The PC's design, setup and open work |
+| [Power](docs/power.md) | Keeping the Mini awake |
+| [Roadmap](docs/roadmap.md) | What is done and what is next |
+
+## Set up the Mac mini
 
 Use a native macOS Terminal as your regular login user. Finish the
-[Homebrew](https://brew.sh/) shell setup first. To clone this private
-SHA-256 repository on a new Mini, run the following once.
+[Homebrew](https://brew.sh/) shell setup first. On a new Mini, clone the
+repository once. It uses SHA-256 commit IDs, so use a current Git version.
 
 ```sh
-brew install git gh
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git
+brew install git
 git clone https://github.com/kunxie/ai-homelab.git macmini-ai-server
 cd macmini-ai-server
 ```
@@ -30,8 +46,10 @@ Preview lists missing prerequisites and stops if any are absent. Otherwise
 it runs Ansible in check mode. Bootstrap reports the hardware, installs
 missing Git, GitHub CLI and Ansible Homebrew formulas, applies the local
 playbook and runs verification. It needs no sudo. It leaves existing
-models, network access and sleep settings alone. It adds LaunchAgents
+models and sleep settings alone. It adds LaunchAgents
 for [monitoring](docs/monitoring.md) and the [model API](docs/model-server.md), so log in to the desktop first.
+If Tailscale is installed, it also shares both inside the tailnet.
+Models download only through a [deployment](docs/deployment.md).
 
 Run bootstrap again. Expect `changed=0` in the play recap and
 `Host bootstrap verified.` at the end. If interrupted, fix the reported
@@ -44,6 +62,14 @@ Runtime files live under `~/Library/Application Support/macmini-ai-server/`.
 Keep credentials outside Git and machine-specific notes in ignored `local/`.
 To retire the setup, review and back up that runtime directory before
 removing it. Installed Homebrew tools may be shared with other projects.
+
+To keep the Mini awake without a display, follow the [power guide](docs/power.md).
+That separate playbook needs an administrator password.
+
+## Set up the PC
+
+In Ubuntu on WSL2, clone this repository and run `./scripts/pc.sh`. It needs no sudo.
+Finish the [Windows steps](docs/pc-plan.md#one-time-setup-by-hand) first.
 
 ## Development
 
@@ -60,14 +86,8 @@ The tests simulate Homebrew and run real Ansible in a temporary home.
 Each test runs in its own process, several at a time. A second CI job runs
 bootstrap twice on a disposable hosted Mac. Both jobs must pass within 7 minutes.
 
-Read the [architecture](docs/architecture.md) and [milestones](docs/roadmap.md).
-Performance experiments belong in [inference-lab](https://github.com/kunxie/inference-lab).
-Application deployments belong in AWS.
-
-## Optional headless operation
-
-After bootstrap, follow the [Ansible power guide](docs/power.md) on the
-Mini. This separate playbook requires administrator approval for writes.
+This repository also holds the performance comparisons of both machines. It replaces the
+archived [inference-lab](https://github.com/kunxie/inference-lab). Application deployments belong in AWS.
 
 ## One repository, several machines
 
@@ -78,14 +98,14 @@ Mini. This separate playbook requires administrator approval for writes.
 | `pc.yml` | The PC's playbook |
 | `inventory/host_vars/pc.yml` | The PC's settings and list of models |
 | `roles/model_downloads`, `roles/served_models` | Shared: model catalog, downloads and checks |
+| `roles/tailscale_share` | Shared: private sharing over Tailscale |
 | `roles/pc_*` | PC only |
 | Other `roles/` | Mac mini only |
 
 A merge deploys to a machine only if it changes that machine's files or shared ones.
-`scripts/affected.py` holds the rules. Run `./scripts/pc.sh` in Ubuntu to set up the PC by
-hand the first time. See the [PC plan](docs/pc-plan.md).
+`scripts/affected.py` holds the rules.
 
-## llama.cpp runtime
+## llama.cpp on the Mini
 
 The [host configuration](ansible/inventory/host_vars/macmini.yml) enables
 the [Homebrew formula](https://formulae.brew.sh/formula/llama.cpp).
@@ -96,28 +116,27 @@ the installed binary in place.
 
 ## Model API and chat page
 
-`llama-server` offers a chat page and an OpenAI-compatible API for every model.
+On the Mini, `llama-server` offers a chat page and an OpenAI-compatible API for every model.
 Tailscale shares it inside the tailnet. See the [guide](docs/model-server.md).
 
 ## Monitoring
 
 Grafana and Prometheus chart GPU, power, temperature, CPU, memory, disk and
-network use from mactop and node_exporter. Tailscale shares Grafana inside the tailnet. See the [monitoring guide](docs/monitoring.md).
+network use of the Mini, and the PC's GPU, system and vLLM. Tailscale shares Grafana inside the tailnet. See the [monitoring guide](docs/monitoring.md).
 Run `python3 -B tests/monitoring.py` for offline tests. CI also queries every
 dashboard panel on a disposable Mac.
 
 ## Model downloads
 
-The [catalog](ansible/roles/model_downloads/files/catalog.json) pins eight
-GGUF files by repository revision, size and SHA-256. They total 55.03 GB.
+The [catalog](ansible/roles/model_downloads/files/catalog.json) pins every
+file by repository revision, size and SHA-256. The Mini uses seven GGUF models, 55.03 GB in
+total. The PC uses gpt-oss-20b in the format vLLM needs, 13.79 GB.
 Qwen3-ASR transcribes speech and needs its `mmproj` file to process audio.
 Each machine downloads only the models in its `model_names` setting. Removing a name
 keeps the files, and the server keeps offering that model until its folder is deleted.
-Each model has its own folder in `models/`, which llama.cpp serves as one model
-named after the folder.
-Only versioned releases manage production weights. Ansible installs
-[Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli)
-through Homebrew, stops the old synchronous downloader, and removes its
+Each model has its own folder in `models/`, and `llama-server` names the model after it.
+On the Mini, only deployments download models. Ansible installs the
+[Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli), stops the old synchronous downloader, and removes its
 `.part` files. Downloads use a separate staging directory for HF.
 
 Each missing or damaged model is fetched with `hf download` at its pinned

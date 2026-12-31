@@ -1,4 +1,7 @@
-# Mac mini monitoring
+# Monitoring
+
+The Mini's Prometheus and Grafana collect and show both machines. The PC runs only
+[exporters](pc-plan.md#monitoring). The rest of this page covers the Mini.
 
 [mactop](https://github.com/metaspartan/mactop) reads GPU, power, temperature,
 CPU and memory figures from Apple Silicon. node_exporter adds free disk space
@@ -18,7 +21,8 @@ Monitoring** shows speed, tokens, requests and cache reuse for each model. Only 
 loaded model reports numbers, and its first answer after loading may be missed.
 
 Three more dashboards show the [PC](pc-plan.md): **vLLM**, **Nvidia GPU Metrics** and **Node
-Exporter Full**. They stay empty while the PC is off. `monitoring_pc_host` sets its address.
+Exporter Full**. In the last one, choose the job `pc_node`. They show gaps while the PC is off, and
+**vLLM** stays empty until vLLM first runs. `monitoring_pc_host` sets its address.
 
 Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to
