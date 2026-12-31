@@ -130,7 +130,7 @@ jobs:
         with:
           oauth-client-id: ${{ vars.TS_CLIENT_ID }}
           audience: ${{ vars.TS_AUDIENCE }}
-          tags: tag:macmini-cd
+          tags: tag:homelab-cd
       - name: Request deployment of the tested main commit
         shell: bash
         env:

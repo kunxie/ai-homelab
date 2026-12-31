@@ -13,8 +13,8 @@ main revision. CI approval is enforced by the workflow, not by the receiver.
 
 1. Complete the host bootstrap and read-only Git setup. The Mini needs its
    checkout at `~/macmini-ai-server` and working SSH over Tailscale.
-2. Create a dedicated `tag:macmini-cd` owned by tailnet admins. Allow it
-   to reach only the Mini on TCP 22. Tailscale grants are additive. Review
+2. Create a dedicated `tag:homelab-cd` owned by tailnet admins. Allow it
+   to reach only the Mini and the PC on TCP 22. Tailscale grants are additive. Review
    wildcard grants and test denial to other hosts and ports before enabling.
 3. Create a Tailscale federated identity for GitHub Actions with issuer
    `https://token.actions.githubusercontent.com`, write access to auth keys
@@ -45,7 +45,7 @@ main revision. CI approval is enforced by the workflow, not by the receiver.
 The PC uses the same Tailscale identity and tag, with its own key and receiver.
 
 1. Run `./scripts/pc.sh` once in Ubuntu, so that long first downloads do not run in CI.
-2. In the tailnet policy, also allow `tag:macmini-cd` to reach `kuns-pc` on TCP 22.
+2. Check that the tailnet policy lets `tag:homelab-cd` reach `kuns-pc` on TCP 22.
 3. From a reviewed checkout on the admin Mac, run `./scripts/install-cd.sh pc kuns-pc`. It
    stores a new key as `PC_DEPLOY_KEY`.
 4. Set the repository variable `PC_CD_ENABLED` to `true`.
