@@ -5,14 +5,10 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 
-REAL = "--real-hf" in sys.argv
-if REAL:
-    sys.argv.remove("--real-hf")
 FIXTURE = dict(folder="stories260K", repo="ggml-org/tiny-llamas", filename="stories260K.gguf",
                revision="99dd1a73db5a37100bd4ae633f4cfce6560e1567", size=1185376,
                sha256="047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b")

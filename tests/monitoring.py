@@ -144,7 +144,7 @@ class MonitoringRole(unittest.TestCase):
         self.addCleanup(server.shutdown)
         self.port = server.server_port
 
-    def apply(self, *flags, expect_success=True, **extra):
+    def apply(self, *flags, expect_success=True, playbook="site.yml", **extra):
         settings = dict(llama_runtime_enabled=False, monitoring_health_retries=2,
                         monitoring_node_exporter_port=self.port,
                         monitoring_mactop_port=self.port,
@@ -152,13 +152,20 @@ class MonitoringRole(unittest.TestCase):
                         monitoring_grafana_port=self.port,
                         monitoring_tailscale_cli=str(self.home / "bin/tailscale")) | extra
         result = subprocess.run(
-            ["ansible-playbook", "-i", "inventory/localhost.yml", "site.yml",
+            ["ansible-playbook", "-i", "inventory/localhost.yml", playbook,
              "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
             env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
                      ANSIBLE_NOCOLOR="1", PATH=f"{self.home}/bin:{os.environ['PATH']}"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         self.assertEqual(result.returncode == 0, expect_success, result.stdout)
         return result.stdout
+
+    def apply_sharing(self, **options):
+        """Run only the sharing tasks, which is much faster than the whole role."""
+        playbook = self.home / "sharing.yml"
+        playbook.write_text(json.dumps([{"hosts": "localhost", "gather_facts": False, "tasks": [
+            {"include_role": {"name": str(ANSIBLE / "roles/monitoring"), "tasks_from": "tailscale.yml"}}]}]))
+        return self.apply(playbook=str(playbook), **options)
 
     def launchd_actions(self):
         log = self.home / "launchd"
@@ -191,6 +198,7 @@ class MonitoringRole(unittest.TestCase):
             if name == "mactop":
                 self.assertEqual(agent["ProgramArguments"][-2:], ["--prometheus", f"127.0.0.1:{self.port}"])
                 self.assertEqual(agent["StandardOutPath"], "/dev/null")
+        self.assertEqual(self.tailscale_actions(), ["share"])
         config = self.root / "config/monitoring"
         self.assertIn("http_addr = 127.0.0.1\n", (config / "grafana.ini").read_text())
         self.assertEqual((config / "dashboards/mactop.json").read_bytes(),
@@ -244,17 +252,17 @@ class MonitoringRole(unittest.TestCase):
         return log.read_text().splitlines() if log.exists() else []
 
     def test_grafana_is_shared_once_and_can_be_unshared(self):
-        self.apply()
+        self.apply_sharing()
         self.assertIn(f'"Proxy":"http://127.0.0.1:{self.port}"', (self.home / "shares.json").read_text())
-        self.assertIn("changed=0 ", self.apply())
+        self.assertIn("changed=0 ", self.apply_sharing())
         self.assertEqual(self.tailscale_actions(), ["share"])
-        self.apply(monitoring_tailscale_enabled=False)
+        self.apply_sharing(monitoring_tailscale_enabled=False)
         self.assertEqual(self.tailscale_actions(), ["share", "unshare"])
 
     def assert_share_is_left_alone(self, **share):
         share = {"TCP": {"443": {"HTTPS": True}}} | share
         (self.home / "shares.json").write_text(json.dumps(share))
-        self.assertIn("already used by another service or is public", self.apply(expect_success=False))
+        self.assertIn("already used by another service or is public", self.apply_sharing(expect_success=False))
         self.assertEqual(json.loads((self.home / "shares.json").read_text()), share)
         self.assertEqual(self.tailscale_actions(), [])
 
@@ -275,7 +283,7 @@ class MonitoringRole(unittest.TestCase):
             AllowFunnel={"mini.example.ts.net:443": True})
 
     def test_missing_tailscale_keeps_grafana_local(self):
-        self.assertIn("available only on this Mac", self.apply(monitoring_tailscale_cli="/nonexistent"))
+        self.assertIn("available only on this Mac", self.apply_sharing(monitoring_tailscale_cli="/nonexistent"))
 
 
 if __name__ == "__main__":

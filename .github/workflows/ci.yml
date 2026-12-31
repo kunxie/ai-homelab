@@ -8,11 +8,16 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its older run. Runs on main always finish.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+# The time limits keep CI fast. Speed up the tests before raising them.
 jobs:
-  bootstrap:
-    # Use GitHub's macOS 27 ARM64 image to match the Mac mini's OS major version and architecture.
+  simulated:
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 7
     steps:
       - uses: actions/checkout@v6
         env:
@@ -23,14 +28,21 @@ jobs:
         run: brew install ansible shellcheck hf
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-      - name: Check syntax, repeatability and permission repair
-        run: ./tests/smoke.sh
-      - name: Test deployment with an isolated local Git remote
-        run: ./tests/deploy.sh
-      - name: Test HF downloads, checksum rejection and reuse with a tiny GGUF
-        run: python3 -B tests/models.py --real-hf
-      - name: Test the monitoring role with simulated services
-        run: python3 -B tests/monitoring.py
+      - name: Test every role and the deployment with simulated services
+        run: python3 -B tests/parallel.py monitoring.py models.py smoke.sh deploy.sh
+        env:
+          ANSIBLE_PIPELINING: "1"
+
+  bootstrap:
+    # Use GitHub's macOS 27 ARM64 image to match the Mac mini's OS major version and architecture.
+    runs-on: xcode-27
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
       - name: Bootstrap the disposable runner with real Homebrew
         id: bootstrap
         run: |
@@ -45,7 +57,7 @@ jobs:
         run: tail -n 40 "$HOME/Library/Application Support/macmini-ai-server/logs/"*.log
 
   deploy:
-    needs: bootstrap
+    needs: [simulated, bootstrap]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.MINI_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240

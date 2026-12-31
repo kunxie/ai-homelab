@@ -49,12 +49,13 @@ before merging to main. With Git, gh, Ansible and ShellCheck available,
 run the same isolated checks locally.
 
 ```sh
-shellcheck scripts/*.sh tests/*.sh
-./tests/smoke.sh
+shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
+python3 -B tests/parallel.py monitoring.py models.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
-CI also runs bootstrap twice on a disposable hosted Mac.
+Each test runs in its own process, several at a time. A second CI job runs
+bootstrap twice on a disposable hosted Mac. Both jobs must pass within 7 minutes.
 
 Read the [architecture](docs/architecture.md) and [milestones](docs/roadmap.md).
 Performance experiments belong in [inference-lab](https://github.com/kunxie/inference-lab).
@@ -102,5 +103,4 @@ job can finish while model downloads continue. A later deployment checks
 their progress and retries failed jobs.
 Setting `model_downloads_enabled` to false preserves files and skips this role.
 
-Run `python3 -B tests/models.py` for offline tests. CI adds `--real-hf`
-to exercise the same playbook with a 1.2 MB test model on a disposable Mac.
+Run `python3 -B tests/models.py` for offline tests with a simulated `hf`.
