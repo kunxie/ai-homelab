@@ -78,16 +78,19 @@ a background server or open a network port.
 
 The [catalog](ansible/roles/model_downloads/files/catalog.json) pins five
 text GGUFs by repository revision, size and SHA-256. They total 40.40 GB.
-Only the versioned release playbook starts transfers. Bootstrap and PR
-checks use no production weights. The Mini downloads from Hugging Face
-directly, with one background Ansible job per missing file and a 10 GiB
-disk reserve. No model is loaded or exposed by this role.
+Only versioned releases manage production weights. Ansible installs
+[Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli)
+through Homebrew and checks the local SHA-256 before each transfer. It
+waits up to an hour for old download workers, preserves legacy partial
+files, and uses a separate staging directory for HF. Interrupted legacy
+partials cannot be resumed by HF and may consume additional disk space.
 
-The deployment log reports byte growth or a verified file for each entry.
-A successful start can precede completion. Each job retries up to eight
-times within a 24-hour Ansible window. Under the runtime directory,
-`models/*.part` holds resumable data and `logs/*.gguf.log` records results.
-Only files with matching size and digest are promoted to their final names.
-A later deployment rechecks the files and resumes unfinished transfers.
-If interrupted, rerun the deployment job for the current main revision.
-Disabling `model_downloads_enabled` skips new starts and keeps existing data.
+Each missing or damaged model is fetched individually with `hf download`
+at its pinned commit. Ansible reserves 10 GiB of free space and checks
+size and SHA-256 before replacing a file. A successful deployment now
+requires all five files to verify. The deploy job allows four hours for
+large transfers. Rerun a failed job for the current main revision to retry.
+Setting `model_downloads_enabled` to false preserves files and skips this role.
+
+Run `python3 -B tests/models.py` for offline tests. CI adds `--real-hf`
+to exercise the same playbook with a 1.2 MB test model on a disposable Mac.

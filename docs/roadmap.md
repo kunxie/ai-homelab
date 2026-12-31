@@ -24,3 +24,23 @@
 - [ ] Chart time to first token, tokens per second, errors and memory use.
 - [ ] Record deployment duration and recovery time during a failed rollout.
 - [ ] Document shutdown, credential rotation and recovery on a fresh Mini.
+
+## Future first boot on a Mac mini or Mac Studio
+
+Use the administrator Mac as the Ansible controller for initial provisioning.
+Keep initial enrollment separate from routine unprivileged CD.
+
+1. Complete macOS account setup and approve Remote Login for the provisioning
+   user. Verify the SSH host key. Use MDM for managed fleets where available.
+2. Use a dedicated onboarding inventory and disable fact gathering initially.
+   Ansible's [raw module](https://docs.ansible.com/ansible/latest/collections/ansible/builtin/raw_module.html)
+   can check architecture and prerequisites before target Python is available.
+3. Provision Command Line Tools and the signed [Homebrew installer](https://docs.brew.sh/Installation)
+   for the chosen user, with explicit administrator authorization. Validate
+   the installer signature and skip completed steps on repeat runs.
+4. Install Python and Ansible, then use Ansible modules for package and
+   service management. Keep host-specific settings in inventory. Check the
+   model before applying desktop power settings. The current power role
+   only accepts Mac mini hardware.
+5. Enroll the new host in CI/CD with its own keys, network policy and
+   deployment target. Test a second run for zero changes on both platforms.

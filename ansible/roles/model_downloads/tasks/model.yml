@@ -1,0 +1,69 @@
+---
+- name: Check existing model against the pinned SHA-256
+  ansible.builtin.stat:
+    path: "{{ destination }}"
+    checksum_algorithm: sha256
+    get_mime: false
+  register: existing
+
+- name: Fetch missing or damaged model
+  when: existing.stat.checksum | default('') != model.sha256
+  block:
+    - name: Check available KiB on the model volume
+      ansible.builtin.command:
+        argv: [df, -Pk, "{{ model_dir }}"]
+      register: disk
+      changed_when: false
+
+    - name: Reserve free space for macOS
+      ansible.builtin.assert:
+        that: (disk.stdout_lines[-1].split()[3] | int) * 1024 >= model.size + (model_reserve_bytes | int)
+
+    - name: Download the pinned GGUF into a private staging directory
+      ansible.builtin.command:
+        argv:
+          - "{{ model_hf_cli }}"
+          - download
+          - "{{ model.repo }}"
+          - "{{ model.filename }}"
+          - --revision
+          - "{{ model.revision }}"
+          - --local-dir
+          - "{{ staging }}"
+      environment:
+        HF_HUB_DISABLE_IMPLICIT_TOKEN: "1"
+        HF_HUB_DISABLE_PROGRESS_BARS: "1"
+        HF_HUB_DOWNLOAD_TIMEOUT: "120"
+      retries: 2
+      delay: 5
+      register: transfer
+      until: transfer is succeeded
+      changed_when: true
+
+    - name: Calculate the downloaded file's SHA-256
+      ansible.builtin.stat:
+        path: "{{ staging }}/{{ model.filename }}"
+        checksum_algorithm: sha256
+        get_mime: false
+      register: downloaded
+
+    - name: Discard an invalid staging file so a retry can fetch clean bytes
+      ansible.builtin.file:
+        path: "{{ staging }}/{{ model.filename }}"
+        state: absent
+      when: downloaded.stat.checksum | default('') != model.sha256
+
+    - name: Require matching size and digest before publishing
+      ansible.builtin.assert:
+        that:
+          - downloaded.stat.size == model.size
+          - downloaded.stat.checksum == model.sha256
+
+    - name: Publish the verified file on the same volume
+      ansible.builtin.command:
+        argv: [/bin/mv, -f, "{{ staging }}/{{ model.filename }}", "{{ destination }}"]
+      changed_when: true
+
+- name: Record the verified model in the deployment log
+  ansible.builtin.debug:
+    msg: "Verified {{ model.filename }} ({{ model.size }} bytes), {{ 'reused' if existing.stat.checksum | default('') == model.sha256 else 'downloaded' }}"
