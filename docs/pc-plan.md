@@ -109,9 +109,11 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 1. Keep the NVIDIA driver updated.
 2. In `.wslconfig`, keep 24 GB of memory and 8 GB of swap, and turn off the idle
    shutdown.
-3. Start Docker Desktop and Ubuntu at sign-in.
-4. Remove the old vLLM share once, from Ubuntu:
-   `~/.local/bin/tailscale serve --https=443 off`. Ansible does not replace it by itself.
+3. Start Docker Desktop by hand after Windows restarts. It is kept out of the Windows startup
+   programs. Until it runs, vLLM is off and deployments to the PC fail with a message.
+4. Remove old Tailscale shares of port 443. `tailscale serve --https=443 off` cannot remove one that
+   was made before the PC was renamed. `tailscale serve reset` removes every share, so share SSH
+   again right after it: `tailscale serve --bg --tcp=22 tcp://localhost:22`.
 5. Allow deployments as described in [deployment](deployment.md).
 
 ## Milestones
