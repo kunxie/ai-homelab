@@ -13,7 +13,7 @@ import unittest
 REAL = "--real-hf" in sys.argv
 if REAL:
     sys.argv.remove("--real-hf")
-FIXTURE = dict(repo="ggml-org/tiny-llamas", filename="stories260K.gguf",
+FIXTURE = dict(folder="stories260K", repo="ggml-org/tiny-llamas", filename="stories260K.gguf",
                revision="99dd1a73db5a37100bd4ae633f4cfce6560e1567", size=1185376,
                sha256="047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b")
 
@@ -68,11 +68,15 @@ printf GGUF > "$7/$3"
         self.assertFalse(part.exists())
         job_file = self.home / "Library/Application Support/macmini-ai-server/model-jobs" / f"{self.model['sha256']}.json"
         self.assertTrue(json.loads(job_file.read_text())["jid"])
-        dest = self.models / self.model["filename"]
+        dest = self.destination()
+        dest.parent.mkdir(exist_ok=True)
         dest.write_bytes(b"GGUF")
         second = self.apply()
         self.assertIn("already verified", second)
         self.assertIn("changed=0 ", second)
+
+    def destination(self):
+        return self.models / self.model["folder"] / self.model["filename"]
 
     def wait_for(self, condition, message):
         deadline = time.monotonic() + 30
@@ -94,10 +98,18 @@ printf GGUF > "$7/$3"
         self.apply()
         self.wait_for(self.job_finished, "download did not finish")
         self.assertIn("downloaded and verified", self.apply())
-        self.assertEqual((self.models / self.model["filename"]).read_bytes(), b"GGUF")
+        self.assertEqual(self.destination().read_bytes(), b"GGUF")
+        self.assertEqual(self.destination().parent.stat().st_mode & 0o777, 0o700)
         self.assertEqual(list(self.jobs.iterdir()), [])
         self.assertIn("already verified", self.apply())
         self.assertEqual(self.download_count(), 1)
+
+    def test_missing_folder_or_one_outside_the_models_directory_is_rejected(self):
+        self.model["folder"] = "../escape"
+        self.assertIn("Validate the pinned model catalog", self.apply(False))
+        del self.model["folder"]
+        self.assertIn("Validate the pinned model catalog", self.apply(False))
+        self.assertEqual(self.download_count(), 0)
 
     def test_running_download_is_kept_and_interrupted_download_is_retried(self):
         hold = self.home / "hold-download"
@@ -123,7 +135,8 @@ printf GGUF > "$7/$3"
         self.assertEqual(self.download_count(), 2)
 
     def test_failed_checksum_preserves_previous_file(self):
-        dest = self.models / self.model["filename"]
+        dest = self.destination()
+        dest.parent.mkdir(exist_ok=True)
         dest.write_bytes(b"previous")
         self.model["sha256"] = "0" * 64
         self.assertIn("queued with hf download", self.apply())

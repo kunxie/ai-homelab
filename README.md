@@ -76,8 +76,11 @@ a background server or open a network port.
 
 ## Model downloads
 
-The [catalog](ansible/roles/model_downloads/files/catalog.json) pins five
-text GGUFs by repository revision, size and SHA-256. They total 40.40 GB.
+The [catalog](ansible/roles/model_downloads/files/catalog.json) pins eight
+GGUF files by repository revision, size and SHA-256. They total 55.03 GB.
+Qwen3-ASR transcribes speech and needs its `mmproj` file to process audio.
+Each model has its own folder in `models/`, which llama.cpp serves as one model
+named after the folder.
 Only versioned releases manage production weights. Ansible installs
 [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/en/guides/cli)
 through Homebrew, stops the old synchronous downloader, and removes its

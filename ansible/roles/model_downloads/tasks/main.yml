@@ -3,6 +3,7 @@
   ansible.builtin.assert:
     that:
       - item.filename is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.gguf$')
+      - item.folder | default('') is match('^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$')
       - item.repo is match('^[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$')
       - item.revision is match('^[a-f0-9]{40}$')
       - item.sha256 is match('^[a-f0-9]{64}$')
@@ -66,6 +67,8 @@
     loop_var: model
     label: "{{ model.filename }}"
   vars:
-    destination: "{{ model_dir }}/{{ model.filename }}"
+    # llama.cpp serves each folder as one model and names it after the folder.
+    destination_dir: "{{ model_dir }}/{{ model.folder }}"
+    destination: "{{ destination_dir }}/{{ model.filename }}"
     staging: "{{ model_dir }}/.hf-staging/{{ model.sha256 }}"
     job_file: "{{ model_job_dir }}/{{ model.sha256 }}.json"
