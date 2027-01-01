@@ -83,8 +83,14 @@ python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py mo
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
-Each test runs in its own process, several at a time. A second CI job runs
-bootstrap twice on a disposable hosted Mac. Both jobs must pass within 7 minutes.
+Each test runs in its own process, several at a time. CI runs three jobs at once, and each
+must pass within 7 minutes:
+
+| Job | Runs on | Tests |
+|---|---|---|
+| `simulated` | macOS 27 | The Mini's roles, the shared ones and the Mini's deployment |
+| `simulated-pc` | Ubuntu 24.04, like the PC | The PC's roles, setup and deployment |
+| `bootstrap` | macOS 27 | Runs the real bootstrap twice and checks every dashboard |
 
 This repository also holds the performance comparisons of both machines. It replaces the
 archived [inference-lab](https://github.com/kunxie/inference-lab). Application deployments belong in AWS.

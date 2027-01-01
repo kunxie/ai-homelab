@@ -28,8 +28,33 @@ jobs:
         run: brew install ansible shellcheck hf
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-      - name: Test every role and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py pc_scripts.py smoke.sh deploy.sh
+      - name: Test the Mini's roles, the shared ones and the deployment with simulated services
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
+        env:
+          ANSIBLE_PIPELINING: "1"
+
+  simulated-pc:
+    # The PC's Ubuntu version. Update both together.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Install the PC's versions of uv and Ansible
+        shell: bash
+        run: |
+          set -euo pipefail
+          version() { grep -oP "^$1_version=\K.+" scripts/pc.sh; }
+          uv=$(version uv)
+          ansible=$(version ansible)
+          curl -fsSL --retry 3 "https://astral.sh/uv/$uv/install.sh" | env UV_NO_MODIFY_PATH=1 sh
+          "$HOME/.local/bin/uv" tool install --with-executables-from ansible-core "ansible==$ansible"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Test the PC's roles and scripts with simulated services
+        run: python3 -B tests/parallel.py pc.py pc_scripts.py
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -114,7 +139,7 @@ jobs:
           compare pc deploy-pc
 
   deploy:
-    needs: [simulated, bootstrap, affected]
+    needs: [simulated, simulated-pc, bootstrap, affected]
     if: needs.affected.outputs.macmini == 'true' && vars.MINI_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -153,7 +178,7 @@ jobs:
 
   # Separate from the Mac mini, so a PC that is off fails only this job.
   deploy-pc:
-    needs: [simulated, bootstrap, affected]
+    needs: [simulated, simulated-pc, bootstrap, affected]
     if: needs.affected.outputs.pc == 'true' && vars.PC_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
