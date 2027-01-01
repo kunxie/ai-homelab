@@ -7,7 +7,7 @@ see the decision, open the summary of the run on `main`.
 | Machine | Deployment |
 |---|---|
 | Mac mini | **On** |
-| PC | **Off** until its [setup](#add-the-pc) is finished |
+| PC | **On** |
 
 Only enable this workflow in a trusted repository. A commit on main can
 execute code as the login user of both machines. Restrict who can update main and

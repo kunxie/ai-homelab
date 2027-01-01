@@ -1,7 +1,7 @@
 # The RTX 3090 Ti PC as a second AI server
 
-**Status on 2026-12-31:** monitoring runs, and the Mini's Grafana shows the PC. The model and the vLLM image are
-downloading, so vLLM has not run yet. Deployment is written but not turned on.
+**Status on 2026-12-31:** vLLM serves gpt-oss-20b at `https://kuns-pc.tail86100a.ts.net/v1` inside the tailnet. The
+Mini's Grafana shows the PC, and merges deploy to it.
 
 The Mac mini stays the always-on server with several models. The PC runs one strong
 model as a fast API for many requests at once. Both are managed from this repository, each with its own settings.
@@ -93,6 +93,20 @@ can add the Windows side later, but must be installed by hand.
 **Later:** OpenTelemetry traces from vLLM and an API in front of it, to show where each
 request spends its time. Traces must never contain prompts or answers.
 
+## First speed check
+
+One quick run over Tailscale on 2026-12-31, with short prompts and 400-token answers. It is a
+rough check, not a benchmark.
+
+| Requests at once | Total tokens per second | Slowest first token |
+|---|---|---|
+| 1 | 164 | 0.32 s |
+| 4 | 441 | 0.28 s |
+| 16 | 1,306 | 0.34 s |
+
+vLLM and Windows together use 22.5 GB of GPU memory. About six requests fit at once if each
+uses its full 32,768 tokens of context.
+
 ## Deployment
 
 The PC gets pushed deployments, like the Mini, in its own `deploy-pc` job. See
@@ -120,11 +134,9 @@ Ansible manages Ubuntu. These Windows steps stay manual:
 
 1. **Inspect:** done.
 2. **Separate the machines:** done. Each has its own playbook, settings and model list.
-3. **Serve one model:** `ansible/pc.yml` runs vLLM with gpt-oss-20b. Apply it with
-   `./scripts/pc.sh` in Ubuntu, and again when the model has downloaded. Then check the
-   speed and the API. **In progress.**
+3. **Serve one model:** done. `ansible/pc.yml` runs vLLM with gpt-oss-20b.
 4. **Monitoring:** done.
-5. **Deployment:** written. Turn it on after vLLM works, as described in [deployment](deployment.md#add-the-pc).
+5. **Deployment:** turned on. See [deployment](deployment.md#add-the-pc).
 6. **Compare:** measure vLLM and `llama-server` on the PC with 1, 4 and 16 requests at
    once, then gpt-oss-20b on both machines.
 7. **Retire inference-lab:** done. The [archived repository](https://github.com/kunxie/inference-lab) keeps its history and vLLM settings.

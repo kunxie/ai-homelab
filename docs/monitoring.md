@@ -21,8 +21,7 @@ Monitoring** shows speed, tokens, requests and cache reuse for each model. Only 
 loaded model reports numbers, and its first answer after loading may be missed.
 
 Three more dashboards show the [PC](pc-plan.md): **vLLM**, **Nvidia GPU Metrics** and **Node
-Exporter Full**. In the last one, choose the job `pc_node`. They show gaps while the PC is off, and
-**vLLM** stays empty until vLLM first runs. `monitoring_pc_host` sets its address.
+Exporter Full**. In the last one, choose the job `pc_node`. They show gaps while the PC is off. `monitoring_pc_host` sets its address.
 
 Grafana listens only on the Mini. Ansible uses
 [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) to

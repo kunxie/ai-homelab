@@ -8,7 +8,7 @@ models and dashboards privately. GitHub Actions tests every change and
 |---|---|---|
 | **Hardware** | M5 Pro, 24 GB shared memory | RTX 3090 Ti, 24 GB GPU memory |
 | **Inference** | [llama-server](docs/model-server.md) with several models | [vLLM](docs/pc-plan.md) with one model |
-| **Status** | **Running**, deployed by merges | **In setup**: monitoring runs, vLLM and deployment come next |
+| **Status** | **Running**, deployed by merges | **Running**, deployed by merges |
 
 The Mini's Grafana shows [both machines](docs/monitoring.md).
 
