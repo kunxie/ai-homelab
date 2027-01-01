@@ -22,8 +22,8 @@
 The [PC plan](pc-plan.md) has the details.
 
 - [x] Give each machine its own playbook, settings and models.
-- [ ] Serve gpt-oss-20b with vLLM.
-- [ ] Deploy to the PC after each merge to `main`.
+- [x] Serve gpt-oss-20b with vLLM.
+- [x] Deploy to the PC after each merge to `main`.
 
 ## 4. Later
 
