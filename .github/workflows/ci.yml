@@ -15,35 +15,21 @@ concurrency:
 
 # The time limits keep CI fast. Speed up the tests before raising them.
 jobs:
+  # These tests replace macOS tools with simulated ones, so they also run on Linux, where
+  # machines are quicker to get.
   simulated:
-    runs-on: xcode-27
+    # The PC's Ubuntu version. Update them together.
+    runs-on: &ubuntu ubuntu-24.04
     timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v6
+      - &checkout
+        uses: actions/checkout@v6
         env:
           GIT_DEFAULT_HASH: sha256
         with:
           persist-credentials: false
-      - name: Install test tools
-        run: brew install ansible shellcheck hf
-      - name: Lint shell scripts
-        run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-      - name: Test the Mini's roles, the shared ones and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
-        env:
-          ANSIBLE_PIPELINING: "1"
-
-  simulated-pc:
-    # The PC's Ubuntu version. Update both together.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 7
-    steps:
-      - uses: actions/checkout@v6
-        env:
-          GIT_DEFAULT_HASH: sha256
-        with:
-          persist-credentials: false
-      - name: Install the PC's versions of uv and Ansible
+      - &install_ansible
+        name: Install the PC's versions of uv and Ansible
         shell: bash
         run: |
           set -euo pipefail
@@ -53,24 +39,34 @@ jobs:
           curl -fsSL --retry 3 "https://astral.sh/uv/$uv/install.sh" | env UV_NO_MODIFY_PATH=1 sh
           "$HOME/.local/bin/uv" tool install --with-executables-from ansible-core "ansible==$ansible"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Lint shell scripts
+        run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
+      - name: Test the Mini's roles and the shared ones with simulated services
+        run: python3 -B tests/parallel.py monitoring.py model_server.py chat_page.py tailscale_share.py models.py affected.py
+        env:
+          ANSIBLE_PIPELINING: "1"
+
+  simulated-pc:
+    runs-on: *ubuntu
+    timeout-minutes: 7
+    steps:
+      - *checkout
+      - *install_ansible
       - name: Test the PC's roles and scripts with simulated services
         run: python3 -B tests/parallel.py pc.py pc_scripts.py
         env:
           ANSIBLE_PIPELINING: "1"
 
   chat-page:
-    runs-on: xcode-27
+    # These need a Mac, but not the Mini's macOS version. GitHub has few macOS 27 machines.
+    runs-on: macos-26
     timeout-minutes: 7
     steps:
-      - uses: actions/checkout@v6
-        env:
-          GIT_DEFAULT_HASH: sha256
-        with:
-          persist-credentials: false
+      - *checkout
       - name: Install Ansible
         run: brew install ansible
-      - name: Test the chat page's role with simulated services
-        run: python3 -B tests/parallel.py chat_page.py
+      - name: Test the Mini's setup and deployment scripts
+        run: python3 -B tests/parallel.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
       - name: Install the real Open WebUI, sign in and chat
