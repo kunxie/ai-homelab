@@ -62,7 +62,8 @@ Configuration lives in `config/monitoring/` and history in
 
 llama-server runs natively for Metal acceleration, as a LaunchAgent that listens
 on loopback only. Its router mode serves each folder in `models/` as one model.
-Tailscale Serve shares it on port 443 and Grafana on 8443, so tailnet access
+Open WebUI offers these models and the PC's in one [chat page](chat-page.md).
+Tailscale Serve shares the chat page on port 443, llama-server on 8444 and Grafana on 8443, so tailnet access
 rules decide who can connect. See the [guide](model-server.md).
 
 Prometheus and Grafana chart the speed, tokens and requests of each model.

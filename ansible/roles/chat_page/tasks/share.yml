@@ -1,0 +1,9 @@
+---
+- name: Share the chat page over Tailscale
+  ansible.builtin.include_role:
+    name: tailscale_share
+  vars:
+    share_name: the chat page
+    share_target: "http://127.0.0.1:{{ chat_page_port }}"
+    share_port: "{{ chat_page_tailscale_port }}"
+    share_enabled: "{{ chat_page_tailscale_enabled }}"

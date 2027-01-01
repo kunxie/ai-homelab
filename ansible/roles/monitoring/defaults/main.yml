@@ -18,5 +18,5 @@ monitoring_health_retries: 60
 # Tailnet name of the PC to collect from. Empty means none.
 monitoring_pc_host: ""
 monitoring_tailscale_enabled: false
-# Port 443 belongs to the model API.
+# Port 443 belongs to the chat page and 8444 to the model server.
 monitoring_tailscale_port: 8443

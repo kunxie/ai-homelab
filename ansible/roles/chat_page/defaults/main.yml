@@ -1,0 +1,14 @@
+---
+chat_page_root: "{{ lookup('env', 'HOME') }}/Library/Application Support/macmini-ai-server/open-webui"
+# Each set of packages gets its own folder, so an update never touches the running one.
+chat_page_app: "{{ chat_page_root }}/app-{{ (lookup('ansible.builtin.file', 'requirements.txt') | hash('sha256'))[:16] }}"
+chat_page_python: "3.12"
+chat_page_port: 8080
+# The address people open. Browsers on any other site are refused.
+chat_page_url: "http://localhost:{{ chat_page_port }}"
+# Model servers to offer, each with a name and an OpenAI-compatible address.
+chat_page_servers: []
+# The first start creates the database and downloads a 90 MB model that searches documents.
+chat_page_health_retries: 600
+chat_page_tailscale_enabled: false
+chat_page_tailscale_port: 443

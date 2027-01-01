@@ -6,7 +6,15 @@ monitoring_tailscale_enabled: true
 monitoring_pc_host: kuns-pc.tail86100a.ts.net
 model_server_enabled: true
 model_server_tailscale_enabled: true
-model_server_url: https://kuns-mac-mini.tail86100a.ts.net
+model_server_url: https://kuns-mac-mini.tail86100a.ts.net:8444
+chat_page_enabled: true
+chat_page_tailscale_enabled: true
+chat_page_url: https://kuns-mac-mini.tail86100a.ts.net
+chat_page_servers:
+  - name: Mac mini
+    url: http://127.0.0.1:9931/v1
+  - name: PC
+    url: https://kuns-pc.tail86100a.ts.net/v1
 # Folder names from the shared catalog. Removing one keeps its files and keeps serving it.
 model_names:
   - MiniCPM5-15B-A2.5B-Q4_K_M

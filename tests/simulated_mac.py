@@ -103,6 +103,7 @@ class LocalServer(ThreadingHTTPServer):
 
 class SimulatedMac(unittest.TestCase):
     settings = {}  # Each test class turns off the roles it does not cover.
+    ansible = ANSIBLE
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -138,7 +139,7 @@ class SimulatedMac(unittest.TestCase):
                         tailscale_share_cli=str(self.home / "bin/tailscale")) | extra
         result = subprocess.run(
             ["ansible-playbook", "-i", f"inventory/{machine}.yml", playbook,
-             "-e", json.dumps(settings), *flags], cwd=ANSIBLE, text=True, timeout=100,
+             "-e", json.dumps(settings), *flags], cwd=self.ansible, text=True, timeout=100,
             env=dict(os.environ, HOME=str(self.home), ANSIBLE_HOME=str(self.home / ".ansible"),
                      ANSIBLE_NOCOLOR="1", PATH=f"{self.home}/bin:{os.environ['PATH']}"),
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

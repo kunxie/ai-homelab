@@ -1,0 +1,44 @@
+#!/bin/bash
+# Managed by Ansible.
+set -euo pipefail
+cd {{ chat_page_root | quote }}
+WEBUI_SECRET_KEY=$(< session-key)
+export WEBUI_SECRET_KEY
+export DATA_DIR={{ (chat_page_root ~ '/data') | quote }}
+# Use these settings on every start, not ones changed on the settings page.
+export ENABLE_PERSISTENT_CONFIG=false
+
+# Tailscale Serve adds these headers and removes any that a visitor sends. Without them
+# nobody can sign in. The first visitor becomes the administrator, and the
+# administrator must approve later ones.
+export WEBUI_AUTH_TRUSTED_EMAIL_HEADER=Tailscale-User-Login
+export WEBUI_AUTH_TRUSTED_NAME_HEADER=Tailscale-User-Name
+export ENABLE_LOGIN_FORM=false
+export ENABLE_SIGNUP=false
+export DEFAULT_USER_ROLE=pending
+export WEBUI_URL={{ chat_page_url | quote }}
+export CORS_ALLOW_ORIGIN={{ chat_page_url | quote }}
+export WEBUI_SESSION_COOKIE_SECURE={{ chat_page_url.startswith('https:') | lower }}
+
+export ENABLE_OLLAMA_API=false
+export OPENAI_API_BASE_URLS={{ chat_page_servers | map(attribute='url') | join(';') | quote }}
+# The servers need no keys, but the list must have one entry for each.
+export OPENAI_API_KEYS={{ (';' * ([chat_page_servers | length - 1, 0] | max)) | quote }}
+{% set configs = {} %}
+{% for server in chat_page_servers %}
+{% set _ = configs.update({loop.index0 | string: {'enable': true, 'connection_type': 'local', 'tags': [{'name': server.name}]}}) %}
+{% endfor %}
+export OPENAI_API_CONFIGS={{ configs | to_json | quote }}
+# Do not wait long for a machine that is off.
+export AIOHTTP_CLIENT_TIMEOUT_MODEL_LIST=3
+
+# These send extra requests after every answer, and the Mini handles one at a time.
+export ENABLE_TAGS_GENERATION=false
+export ENABLE_FOLLOW_UP_GENERATION=false
+export ENABLE_COMMUNITY_SHARING=false
+export ENABLE_VERSION_UPDATE_CHECK=false
+export ANONYMIZED_TELEMETRY=false
+# Keep the downloaded search model instead of asking for updates on every start.
+export EMBEDDING_MODEL_AUTO_UPDATE=false
+
+exec {{ chat_page_app | quote }}/bin/open-webui serve --host 127.0.0.1 --port {{ chat_page_port }}

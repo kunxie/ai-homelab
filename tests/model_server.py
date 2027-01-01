@@ -32,7 +32,7 @@ class ModelServerRole(SimulatedMac):
         self.assertEqual(options["--cors-origins"], ADDRESS)
         self.assertEqual(options["--models-max"], "1")
         self.assertIn("HF_ENDPOINT=http://127.0.0.1:1/", command)
-        self.assertEqual(self.tailscale_actions(), ["share 443"])
+        self.assertEqual(self.tailscale_actions(), ["share 8444"])
         self.assertIn("changed=0 ", self.apply())
         self.assertEqual(self.launchd_actions(), ["start llama_server"])
 
@@ -54,18 +54,18 @@ class ModelServerRole(SimulatedMac):
         self.assertIn("does not list forgotten", self.apply(expect_success=False))
         self.assertEqual(self.tailscale_actions(), [])
 
-    def test_grafana_gives_port_443_to_the_api(self):
+    def test_grafana_moves_off_the_port_of_the_model_server(self):
         grafana = f"http://127.0.0.1:{self.port}"
         (self.home / "shares.json").write_text(json.dumps(
-            {"TCP": {"443": {"HTTPS": True}},
-             "Web": {"mini.example.ts.net:443": {"Handlers": {"/": {"Proxy": grafana}}}}}))
+            {"TCP": {"8444": {"HTTPS": True}},
+             "Web": {"mini.example.ts.net:8444": {"Handlers": {"/": {"Proxy": grafana}}}}}))
         # Both services need their own address here, as they have on the Mini.
         server_port = self.serve_again()
         self.apply(monitoring_enabled=True, model_server_port=server_port)
-        self.assertEqual(self.tailscale_actions(), ["share 8443", "unshare 443", "share 443"])
+        self.assertEqual(self.tailscale_actions(), ["share 8443", "unshare 8444", "share 8444"])
         web = json.loads((self.home / "shares.json").read_text())["Web"]
         self.assertEqual({address: site["Handlers"]["/"]["Proxy"] for address, site in web.items()}, {
-            "mini.example.ts.net:443": f"http://127.0.0.1:{server_port}",
+            "mini.example.ts.net:8444": f"http://127.0.0.1:{server_port}",
             "mini.example.ts.net:8443": grafana})
 
 
