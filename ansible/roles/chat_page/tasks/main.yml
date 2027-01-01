@@ -1,0 +1,107 @@
+---
+# Install and run Open WebUI. share.yml then gives it its public address.
+- name: Locate the Homebrew prefix
+  ansible.builtin.command: brew --prefix
+  register: chat_page_prefix
+  changed_when: false
+
+- name: Check which formulas are installed
+  ansible.builtin.command: brew list --formula -1
+  register: chat_page_formulas
+  changed_when: false
+
+- name: Install uv
+  ansible.builtin.command: brew install --formula uv
+  changed_when: true
+  when: "'uv' not in chat_page_formulas.stdout_lines"
+
+- name: Prepare to run LaunchAgents
+  ansible.builtin.include_role:
+    name: launch_agent
+    tasks_from: session.yml
+
+- name: Create private chat page directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0700"
+  loop:
+    - "{{ chat_page_root }}"
+    - "{{ chat_page_root }}/data"
+
+- name: Check whether this version is installed
+  ansible.builtin.stat:
+    path: "{{ chat_page_app }}/installed"
+  register: chat_page_installed
+
+- name: Install this version next to the running one
+  when: not chat_page_installed.stat.exists
+  block:
+    - name: Copy the list of packages and their checksums
+      ansible.builtin.copy:
+        src: requirements.txt
+        dest: "{{ chat_page_root }}/requirements.txt"
+        mode: "0600"
+
+    - name: Create an empty Python environment
+      ansible.builtin.command:
+        argv: ["{{ chat_page_prefix.stdout }}/bin/uv", venv, --clear, --python, "{{ chat_page_python }}", "{{ chat_page_app }}"]
+      changed_when: true
+
+    - name: Install the packages
+      ansible.builtin.command:
+        argv:
+          - "{{ chat_page_prefix.stdout }}/bin/uv"
+          - pip
+          - install
+          - --python
+          - "{{ chat_page_app }}/bin/python"
+          - --require-hashes
+          - --requirements
+          - "{{ chat_page_root }}/requirements.txt"
+      changed_when: true
+
+    - name: Mark the installation as complete
+      ansible.builtin.copy:
+        content: ""
+        dest: "{{ chat_page_app }}/installed"
+        mode: "0600"
+
+# It signs the browser sessions, so a new one would sign everybody out.
+- name: Create the session key once
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.password', '/dev/null', length=48, chars=['ascii_letters', 'digits']) }}"
+    dest: "{{ chat_page_root }}/session-key"
+    mode: "0600"
+    force: false
+  no_log: true
+
+- name: Write the start script
+  ansible.builtin.template:
+    src: start.sh.j2
+    dest: "{{ chat_page_root }}/start.sh"
+    mode: "0700"
+
+- name: Run Open WebUI
+  ansible.builtin.include_role:
+    name: launch_agent
+  vars:
+    launch_agent_health_retries: "{{ chat_page_health_retries }}"
+    service:
+      name: open_webui
+      command: ["{{ chat_page_root }}/start.sh"]
+      configs: ["{{ chat_page_root }}/start.sh"]
+      health: "http://127.0.0.1:{{ chat_page_port }}/health"
+
+- name: Find replaced versions
+  ansible.builtin.find:
+    paths: "{{ chat_page_root }}"
+    patterns: "app-*"
+    file_type: directory
+  register: chat_page_versions
+
+- name: Remove replaced versions
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ chat_page_versions.files | map(attribute='path') | reject('equalto', chat_page_app) }}"

@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test the Mini's roles, the shared ones and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py chat_page.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -57,6 +57,25 @@ jobs:
         run: python3 -B tests/parallel.py pc.py pc_scripts.py
         env:
           ANSIBLE_PIPELINING: "1"
+
+  chat-page:
+    runs-on: xcode-27
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - name: Install Ansible
+        run: brew install ansible
+      - name: Install the real Open WebUI, sign in and chat
+        run: python3 -B tests/chat_page_live.py
+        env:
+          ANSIBLE_PIPELINING: "1"
+      - name: Show the service log after a failure
+        if: failure()
+        run: tail -n 60 "$HOME/Library/Application Support/macmini-ai-server/logs/open_webui.log"
 
   bootstrap:
     # Use GitHub's macOS 27 ARM64 image to match the Mac mini's OS major version and architecture.
@@ -139,7 +158,7 @@ jobs:
           compare pc deploy-pc
 
   deploy:
-    needs: [simulated, simulated-pc, bootstrap, affected]
+    needs: [simulated, simulated-pc, chat-page, bootstrap, affected]
     if: needs.affected.outputs.macmini == 'true' && vars.MINI_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -178,7 +197,7 @@ jobs:
 
   # Separate from the Mac mini, so a PC that is off fails only this job.
   deploy-pc:
-    needs: [simulated, simulated-pc, bootstrap, affected]
+    needs: [simulated, simulated-pc, chat-page, bootstrap, affected]
     if: needs.affected.outputs.pc == 'true' && vars.PC_CD_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240

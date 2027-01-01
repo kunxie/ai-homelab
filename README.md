@@ -10,13 +10,15 @@ models and dashboards privately. GitHub Actions tests every change and
 | **Inference** | [llama-server](docs/model-server.md) with several models | [vLLM](docs/pc-plan.md) with one model |
 | **Status** | **Running**, deployed by merges | **Running**, deployed by merges |
 
-The Mini's Grafana shows [both machines](docs/monitoring.md).
+The Mini also runs one [chat page](docs/chat-page.md) for the models of both machines, and one Grafana
+that [monitors both](docs/monitoring.md).
 
 | Guide | About |
 |---|---|
 | [Architecture](docs/architecture.md) | How the parts fit together |
 | [Deployment](docs/deployment.md) | What a merge does, and its one-time setup |
-| [Model server](docs/model-server.md) | The Mini's chat page and API |
+| [Chat page](docs/chat-page.md) | Open WebUI for the models of both machines |
+| [Model server](docs/model-server.md) | The Mini's model API |
 | [Monitoring](docs/monitoring.md) | Dashboards and metrics |
 | [PC](docs/pc-plan.md) | The PC's design, setup and open work |
 | [Power](docs/power.md) | Keeping the Mini awake |
@@ -49,7 +51,7 @@ playbook and runs verification. It needs no sudo. It leaves existing
 models and sleep settings alone. It adds LaunchAgents
 for [monitoring](docs/monitoring.md) and the [model API](docs/model-server.md), so log in to the desktop first.
 If Tailscale is installed, it also shares both inside the tailnet.
-Models download only through a [deployment](docs/deployment.md).
+Models and the chat page are installed only by a [deployment](docs/deployment.md).
 
 Run bootstrap again. Expect `changed=0` in the play recap and
 `Host bootstrap verified.` at the end. If interrupted, fix the reported
@@ -79,17 +81,18 @@ run the same isolated checks locally.
 
 ```sh
 shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
-python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py pc.py pc_scripts.py smoke.sh deploy.sh
+python3 -B tests/parallel.py monitoring.py model_server.py chat_page.py tailscale_share.py models.py affected.py pc.py pc_scripts.py smoke.sh deploy.sh
 ```
 
 The tests simulate Homebrew and run real Ansible in a temporary home.
-Each test runs in its own process, several at a time. CI runs three jobs at once, and each
+Each test runs in its own process, several at a time. CI runs four jobs at once, and each
 must pass within 7 minutes:
 
 | Job | Runs on | Tests |
 |---|---|---|
 | `simulated` | macOS 27 | The Mini's roles, the shared ones and the Mini's deployment |
 | `simulated-pc` | Ubuntu 24.04, like the PC | The PC's roles, setup and deployment |
+| `chat-page` | macOS 27 | Installs the real Open WebUI, signs in and chats |
 | `bootstrap` | macOS 27 | Runs the real bootstrap twice and checks every dashboard |
 
 This repository also holds the performance comparisons of both machines. It replaces the
@@ -120,10 +123,11 @@ Ansible installs it when missing, preserves existing versions and logs
 `llama_runtime_enabled` to false stops managing the package and leaves
 the installed binary in place.
 
-## Model API and chat page
+## Chat page and model API
 
-On the Mini, `llama-server` offers a chat page and an OpenAI-compatible API for every model.
-Tailscale shares it inside the tailnet. See the [guide](docs/model-server.md).
+[Open WebUI](docs/chat-page.md) on the Mini offers the models of both machines in one chat page.
+`llama-server` serves the Mini's models through an OpenAI-compatible [API](docs/model-server.md).
+Tailscale shares both inside the tailnet.
 
 ## Monitoring
 

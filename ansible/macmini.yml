@@ -3,22 +3,38 @@
   hosts: macmini
   gather_facts: false
   become: false
+  vars:
+    # Only the restricted deployment receiver stages a versioned release here.
+    # Bootstrap, PR checks and local checkouts must not start large downloads.
+    deployed_release: >-
+      {{ not ansible_check_mode
+         and playbook_dir | dirname | dirname == lookup('env', 'HOME') ~ '/Library/Application Support/macmini-ai-server/releases'
+         and playbook_dir | dirname | basename is match('^[a-f0-9]{64}$') }}
   roles:
     - bootstrap
     - role: llama_runtime
       when: llama_runtime_enabled | default(false) | bool
     - role: monitoring
       when: monitoring_enabled | default(false) | bool
-    # Only the restricted deployment receiver stages a versioned release here.
-    # Bootstrap, PR checks and local checkouts must not download weights.
     - role: model_downloads
       when:
-        - not ansible_check_mode
-        - playbook_dir | dirname | dirname == lookup('env', 'HOME') ~ '/Library/Application Support/macmini-ai-server/releases'
-        - playbook_dir | dirname | basename is match('^[a-f0-9]{64}$')
+        - deployed_release | bool
         - model_downloads_enabled | default(false) | bool
-    # Last, so it serves models that the previous role just published.
+    # Before the model server gives up port 443, so a failed installation changes no address.
+    - role: chat_page
+      when:
+        - deployed_release | bool
+        - chat_page_enabled | default(false) | bool
+    # After the downloads, so it serves models that were just published.
     - role: model_server
       when:
         - not ansible_check_mode
         - model_server_enabled | default(false) | bool
+  tasks:
+    - name: Give the chat page its address
+      ansible.builtin.include_role:
+        name: chat_page
+        tasks_from: share.yml
+      when:
+        - deployed_release | bool
+        - chat_page_enabled | default(false) | bool

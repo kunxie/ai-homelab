@@ -7,6 +7,8 @@
 - [x] Deploy after each merge to `main` over Tailscale, and reject outdated commits.
 - [x] Pin each model by revision, size and SHA-256.
 - [x] Serve the models with `llama-server` inside the tailnet.
+- [x] Offer the models of both machines in one chat page.
+- [ ] Back up the chats.
 - [ ] Measure memory use under load, and check recovery after a restart.
 - [ ] Confirm that a device without access is refused.
 

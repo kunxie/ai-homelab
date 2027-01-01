@@ -11,4 +11,5 @@ model_server_context_tokens: 16384
 model_server_idle_seconds: 900
 model_server_prompt_cache_mib: 2048
 model_server_tailscale_enabled: false
-model_server_tailscale_port: 443
+# Port 443 belongs to the chat page.
+model_server_tailscale_port: 8444
