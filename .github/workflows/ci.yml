@@ -29,7 +29,7 @@ jobs:
       - name: Lint shell scripts
         run: shellcheck scripts/*.sh tests/*.sh ansible/roles/*/files/*.sh
       - name: Test the Mini's roles, the shared ones and the deployment with simulated services
-        run: python3 -B tests/parallel.py monitoring.py model_server.py chat_page.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
+        run: python3 -B tests/parallel.py monitoring.py model_server.py tailscale_share.py models.py affected.py smoke.sh deploy.sh
         env:
           ANSIBLE_PIPELINING: "1"
 
@@ -69,6 +69,10 @@ jobs:
           persist-credentials: false
       - name: Install Ansible
         run: brew install ansible
+      - name: Test the chat page's role with simulated services
+        run: python3 -B tests/parallel.py chat_page.py
+        env:
+          ANSIBLE_PIPELINING: "1"
       - name: Install the real Open WebUI, sign in and chat
         run: python3 -B tests/chat_page_live.py
         env:

@@ -45,7 +45,8 @@ printf GGUF > "$7/$3"
     def apply(self, expect_success=True, **extra):
         catalog = self.play / "roles/model_downloads/files/catalog.json"
         catalog.write_text(json.dumps([self.model, *self.other_models]))
-        settings = dict(llama_runtime_enabled=False, monitoring_enabled=False, model_server_enabled=False,
+        settings = dict(llama_runtime_enabled=False, monitoring_enabled=False,
+                        model_server_enabled=False, chat_page_enabled=False,
                         model_hf_cli=str(self.cli), model_names=[FIXTURE["folder"]]) | extra
         result = subprocess.run(
             ["ansible-playbook", "-i", "inventory/macmini.yml", "macmini.yml",

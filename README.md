@@ -92,7 +92,7 @@ must pass within 7 minutes:
 |---|---|---|
 | `simulated` | macOS 27 | The Mini's roles, the shared ones and the Mini's deployment |
 | `simulated-pc` | Ubuntu 24.04, like the PC | The PC's roles, setup and deployment |
-| `chat-page` | macOS 27 | Installs the real Open WebUI, signs in and chats |
+| `chat-page` | macOS 27 | The chat page's role, then the real Open WebUI: installs it, signs in and chats |
 | `bootstrap` | macOS 27 | Runs the real bootstrap twice and checks every dashboard |
 
 This repository also holds the performance comparisons of both machines. It replaces the
